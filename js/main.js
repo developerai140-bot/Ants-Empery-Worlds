@@ -4,12 +4,13 @@
   const E = A.Ent, C = A.C;
   const $ = function (id) { return document.getElementById(id); };
 
-  let last = 0, clock = 0, uiTimer = 0, saveTimer = 0;
+  let last = 0, clock = 0, uiTimer = 0;
 
   function startGame() {
     if (A.started) return;
     if (A.state.settings.fullscreen) A.Display.enter();   // полный экран и горизонталь — по нажатию «Играть»
     A.Audio.init();
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }   // просим браузер не стирать сохранение
     A.started = true;
     A.running = true;
     $('title').classList.add('gone');
@@ -35,8 +36,7 @@
       A.UI.updateHud();
       A.UI.refresh();
     }
-    saveTimer -= dt;
-    if (saveTimer <= 0) { saveTimer = 8; A.Save.save(); }
+    A.Save.tick(dt);
   }
 
   // Время кадра сглаживаем: редкие «скачки» частоты кадров больше не дёргают движение
@@ -58,8 +58,15 @@
     A.state = A.Save.load();
     A.lang = A.state.settings.lang === 'en' ? 'en' : 'ru';
 
-    A.World.init();
+    A.World.init(A.state.nodes);
     E.initPlayer();
+    const sp = A.state.player;               // положение игрока из сохранения
+    if (sp && !A.World.blocked(sp.x, sp.y, 8)) {
+      const P = E.player;
+      P.x = sp.x; P.y = sp.y;
+      if (sp.hp > 0) P.hp = Math.min(P.maxhp, sp.hp);
+      if (sp.carry) { P.carry = sp.carry; P.carrySub = sp.carrySub || null; }
+    }
     E.initSpiders();
 
     // восстанавливаем муравьёв из сохранения

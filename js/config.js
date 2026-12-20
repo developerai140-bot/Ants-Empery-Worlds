@@ -2,34 +2,54 @@ window.AWE = window.AWE || {};
 (function (A) {
   'use strict';
 
-  A.VERSION = 'Alpha 0.2';
+  A.VERSION = 'Alpha 0.3';
 
   A.C = {
-    // Мир — неправильная «клякса»: радиус зависит от угла (см. shapeR), растянута по горизонтали
-    CENTER: { x: 2500, y: 2000 },
-    SHAPE:  { sx: 1850, sy: 1400 },
-    NEST: { x: 2440, y: 2050, r: 52 },
+    // Мир — остров неправильной формы посреди воды: радиус зависит от угла (см. shapeR)
+    CENTER: { x: 3000, y: 2400 },
+    SHAPE:  { sx: 2100, sy: 1600 },
+    NEST: { x: 2940, y: 2450, r: 52 },
     SAFE_R: 190,          // пауки не заходят в эту зону вокруг гнезда (она невидимая)
     DAY_LEN: 300,         // секунд в сутках
     MAX_LEVEL: 10,
-    NODE_TARGET: 72,      // сколько ресурсов лежит на карте
     ITEM_SCALE: 2.1,      // размер ресурсов на карте
 
-    PONDS: [
-      { x: 1620, y: 1500, r: 150 },
-      { x: 3350, y: 1440, r: 120 },
-      { x: 3180, y: 2650, r: 170 },
-      { x: 1500, y: 2480, r: 110 },
-      { x: 2250, y: 1230, r: 130 }
+    // Малые водоёмы разной формы: смещение от центра карты, полуоси, поворот, зерно формы
+    PONDS_REL: [
+      { dx: -1000, dy: -520, rx: 150, ry: 95,  rot: 0.5,  seed: 11 },
+      { dx: 900,   dy: -680, rx: 115, ry: 80,  rot: -0.4, seed: 12 },
+      { dx: 760,   dy: 700,  rx: 165, ry: 100, rot: 0.2,  seed: 13 },
+      { dx: -1060, dy: 500,  rx: 100, ry: 70,  rot: 0.9,  seed: 14 },
+      { dx: -160,  dy: -900, rx: 125, ry: 72,  rot: 0.1,  seed: 15 },
+      { dx: 40,    dy: 860,  rx: 95,  ry: 90,  rot: 0,    seed: 16 },
+      { dx: 1300,  dy: 40,   rx: 85,  ry: 130, rot: 0.3,  seed: 17 },
+      { dx: -520,  dy: -230, rx: 72,  ry: 48,  rot: 0.7,  seed: 18 },
+      { dx: 430,   dy: -330, rx: 78,  ry: 56,  rot: 1.2,  seed: 19 }
     ],
 
-    PLAYER:  { speed: 150, hp: 60, reach: 40, gatherTime: 1.4 },
-    WORKER:  { speed: 105, hp: 12, gather: 2.5 },
+    // Сколько ресурсов лежит на карте одновременно (всего 4) и где они появляются
+    LIMITS: { leaf: 2, nut: 1, mushroom: 1 },
+    NODE_RING: { min: 380, max: 950 },
+    NODE_RESPAWN: 8,                       // секунд до появления нового ресурса
+    // Сколько раз можно добыть один ресурс до исчерпания
+    AMOUNT: { nut: [300, 1000], mushroom: [300, 1000] },
+    // Виды листьев: шанс появления и сколько раз можно добыть
+    LEAVES: [
+      { id: 'pine',  chance: 0.50, min: 300, max: 450 },
+      { id: 'birch', chance: 0.35, min: 450, max: 700 },
+      { id: 'maple', chance: 0.15, min: 700, max: 1000 }
+    ],
+    // Радиус хитбокса ресурса (кнопка «Собирать» появляется, когда игрок его касается)
+    HIT_R: { pine: 18, birch: 17, maple: 19, nut: 17, mushroom: 19 },
+
+    PLAYER:  { speed: 135, hp: 60, gatherTime: 1.4, radius: 7 },
+    WORKER:  { speed: 94.5, hp: 12, gather: 2.5 },
     SOLDIER: { speed: 115, hpBase: 30, hpPerLv: 8, dmgBase: 6, dmgPerLv: 2, cd: 0.7, sight: 260 },
-    SPIDER:  { hp: 80, speed: 62, chase: 100, aggro: 210, dmg: 10, cd: 0.85, count: 3, respawn: 45, leash: 700 },
+    // Существо (паук): на карте не больше одного, новое появляется не чаще раза в 5 минут
+    SPIDER:  { hp: 80, speed: 62, chase: 100, aggro: 210, dmg: 10, cd: 0.85, interval: 300, leash: 700, reward: 3 },
 
     ANT: {
-      worker:  { cost: { leaf: 15 },               time: 4 },
+      worker:  { cost: { mushroom: 1 },            time: 4 },
       soldier: { cost: { nut: 20, mushroom: 10 },  time: 8 }
     },
 

@@ -43,6 +43,7 @@
       return false;
     }
     A.state.stats[type]++;
+    A.Save.mark();
     A.fx(x, y - 10, '+1 ' + A.ICON[type], '#fff3b0');
     if (who === 'player') A.Audio.deliver();
     if (!A.state.flags.h2) { A.state.flags.h2 = true; A.UI.hint(A.t('hint2'), 9000); }
@@ -61,6 +62,7 @@
       for (const a of A.Ent.ants) if (a.kind === 'soldier') { a.maxhp = hp; a.hp += diff; }
     }
     A.Audio.up();
+    A.Save.mark();
     A.UI.toast(A.t('toast_up', A.t('room_' + room)));
     return true;
   };
@@ -74,6 +76,7 @@
     A.pay(def.cost);
     s.queue.push({ kind: kind, t: def.time, total: def.time });
     A.Audio.click();
+    A.Save.mark();
     return true;
   };
 
@@ -88,6 +91,7 @@
     A.state.claimed[id] = true;
     for (const k in q.reward) A.addRes(k, q.reward[k]);
     A.Audio.win();
+    A.Save.mark();
     A.UI.toast(A.t('toast_claim'));
     return true;
   };
@@ -95,6 +99,7 @@
   A.toggleRally = function () {
     A.state.rally = !A.state.rally;
     A.UI.syncRally();
+    A.Save.mark();
     A.Audio.click();
     A.UI.toast(A.t(A.state.rally ? 'rally_on' : 'rally_off'));
   };

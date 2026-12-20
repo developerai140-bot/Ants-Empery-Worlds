@@ -43,7 +43,7 @@
   E.initPlayer = function () {
     E.player = {
       x: N.x + 80, y: N.y + 10, ang: 0, anim: 0, hp: C.PLAYER.hp, maxhp: C.PLAYER.hp,
-      carry: null, gather: 0, gnode: null, near: null, flash: 0, regen: 0, sgn: 1, moving: false
+      carry: null, carrySub: null, gather: 0, gnode: null, near: null, flash: 0, regen: 0, sgn: 1, moving: false
     };
   };
 
@@ -59,7 +59,7 @@
     const lost = Math.floor(s.res.mushroom * 0.1);
     s.res.mushroom -= lost;
     s.stats.deaths++;
-    P.carry = null; P.gnode = null; P.near = null; P.gather = 0;
+    P.carry = null; P.carrySub = null; P.gnode = null; P.near = null; P.gather = 0;
     P.hp = P.maxhp; P.x = N.x + 70; P.y = N.y; P.regen = 0;
     A.Audio.die();
     A.UI.toast(A.t('toast_died', lost));
@@ -82,32 +82,33 @@
     if (P.regen > 0) P.regen -= dt;
     else if (P.hp < P.maxhp) P.hp = Math.min(P.maxhp, P.hp + 6 * dt);
 
-    // ближайшая еда в пределах досягаемости (сам игрок ничего не подбирает)
+    // ресурс, чей хитбокс касается игрока (сам игрок ничего не подбирает)
     let best = null;
     if (!P.carry) {
-      let bd = C.PLAYER.reach + 14 * C.ITEM_SCALE * 0.6;
+      let bd = 1e9;
       for (const n of W.nodes) {
-        const d = Math.hypot(n.x - P.x, n.y - P.y);
-        if (d < bd) { bd = d; best = n; }
+        const d = Math.hypot(n.x - P.x, n.y - P.y) - n.hr - C.PLAYER.radius;
+        if (d < 0 && d < bd) { bd = d; best = n; }
       }
     }
     P.near = best;
 
-    // сбор: нужно зажать кнопку и держать, пока заполнится круг
+    // сбор: нужно зажать кнопку и держать, пока заполнится полоска. Каждый раз берётся 1 единица
     if (best && I.gather) {
       if (P.gnode !== best) { P.gnode = best; P.gather = 0; }
       P.gather += dt / C.PLAYER.gatherTime;
       if (P.gather >= 1) {
-        P.carry = best.type;
-        W.removeNode(best);
+        P.carry = best.type; P.carrySub = best.sub;
+        W.take(best);
         P.gnode = null; P.gather = 0; P.near = null;
         A.Audio.pickup();
+        A.Save.mark();
       }
     } else { P.gnode = null; P.gather = 0; }
 
     // сдача в гнездо
     if (P.carry && dist(P, N) < N.r + 12) {
-      if (A.deliver(P.carry, 'player', P.x, P.y)) P.carry = null;
+      if (A.deliver(P.carry, 'player', P.x, P.y)) { P.carry = null; P.carrySub = null; }
     }
   };
 
@@ -117,7 +118,7 @@
     return {
       kind: kind, x: x, y: y, ang: Math.random() * 6.28, anim: Math.random() * 6,
       hp: hp, maxhp: hp, sgn: Math.random() < 0.5 ? -1 : 1,
-      state: 'seek', node: null, timer: 0, carry: null, cd: 0, flash: 0,
+      state: 'seek', node: null, timer: 0, carry: null, carrySub: null, cd: 0, flash: 0,
       wx: x, wy: y, wt: 0, idx: 0
     };
   };
@@ -144,7 +145,6 @@
   function nearestSpider(a, r) {
     let best = null, bd = r;
     for (const s of E.spiders) {
-      if (s.state === 'dead') continue;
       const d = dist(a, s);
       if (d < bd) { bd = d; best = s; }
     }
@@ -154,10 +154,9 @@
   function findNode(a) {
     let best = null, bd = 1e9;
     for (const n of W.nodes) {
-      if (n.claimed && n.claimed !== a) continue;
       if (Math.hypot(n.x - N.x, n.y - N.y) > 1150) continue;
       let danger = false;
-      for (const s of E.spiders) if (s.state !== 'dead' && Math.hypot(n.x - s.x, n.y - s.y) < 230) { danger = true; break; }
+      for (const s of E.spiders) if (Math.hypot(n.x - s.x, n.y - s.y) < 230) { danger = true; break; }
       if (danger) continue;
       const d = Math.hypot(n.x - a.x, n.y - a.y);
       if (d < bd) { bd = d; best = n; }
@@ -206,8 +205,8 @@
         a.timer -= dt;
         a.anim += dt * 9;
         if (a.timer <= 0) {
-          a.carry = a.node.type;
-          W.removeNode(a.node);
+          a.carry = a.node.type; a.carrySub = a.node.sub;
+          W.take(a.node);
           a.node = null;
           a.state = 'home';
         }
@@ -216,7 +215,7 @@
       case 'home':
         if (steer(a, N.x, N.y, spd, dt, 5) < N.r * 0.75) {
           A.deliver(a.carry, 'worker', a.x, a.y);
-          a.carry = null;
+          a.carry = null; a.carrySub = null;
           a.state = 'seek';
         }
         break;
@@ -231,7 +230,6 @@
     // цель: ближайший паук поблизости (от гнезда или от игрока, если идёт сбор)
     let tgt = null, bd = C.SOLDIER.sight;
     for (const s of E.spiders) {
-      if (s.state === 'dead') continue;
       const d = dist(a, s);
       if (d >= bd) continue;
       const anchor = rally ? dist(P, s) : Math.hypot(s.x - N.x, s.y - N.y);
@@ -266,10 +264,11 @@
     if (a.hp <= 0) killAnt(a);
   }
 
-  // ---------------- Пауки ----------------
+  // ---------------- Существа (паук) ----------------
+  // На карте одновременно не больше одного существа. Новое появляется не чаще раза в 5 минут.
   function placeSpider(s) {
-    for (let i = 0; i < 60; i++) {
-      const ang = Math.random() * 6.28, r = 650 + Math.random() * 450;
+    for (let i = 0; i < 80; i++) {
+      const ang = Math.random() * 6.28, r = 700 + Math.random() * 600;
       const x = N.x + Math.cos(ang) * r, y = N.y + Math.sin(ang) * r;
       if (W.blocked(x, y, 50)) continue;
       s.x = x; s.y = y; s.hx = x; s.hy = y;
@@ -282,7 +281,7 @@
     const s = {
       x: 0, y: 0, hx: 0, hy: 0, ang: Math.random() * 6.28, anim: Math.random() * 6,
       hp: C.SPIDER.hp, maxhp: C.SPIDER.hp, state: 'wander', target: null,
-      cd: 0, flash: 0, wx: 0, wy: 0, wt: 0, respawn: 0, sgn: Math.random() < 0.5 ? -1 : 1
+      cd: 0, flash: 0, wx: 0, wy: 0, wt: 0, sgn: Math.random() < 0.5 ? -1 : 1
     };
     placeSpider(s);
     s.wx = s.x; s.wy = s.y;
@@ -291,30 +290,42 @@
 
   E.initSpiders = function () {
     E.spiders.length = 0;
-    for (let i = 0; i < C.SPIDER.count; i++) E.spiders.push(E.makeSpider());
+    const sv = A.state.spider;               // паук из сохранения
+    if (sv && sv.hp > 0) {
+      const s = E.makeSpider();
+      s.x = s.hx = s.wx = sv.x; s.y = s.hy = s.wy = sv.y; s.hp = sv.hp;
+      E.spiders.push(s);
+    }
   };
 
   function hitSpider(s, dmg, by) {
-    if (s.state === 'dead') return;
+    if (s.hp <= 0) return;
     s.hp -= dmg; s.flash = 0.15;
     if (s.hp <= 0) {
-      s.state = 'dead'; s.respawn = C.SPIDER.respawn; s.target = null;
+      const i = E.spiders.indexOf(s);
+      if (i >= 0) E.spiders.splice(i, 1);
       A.state.stats.kills++;
-      for (let i = 0; i < 2; i++) W.addNode('mushroom', s.x + (i ? 18 : -18), s.y + (Math.random() * 16 - 8));
+      const got = A.addRes('mushroom', C.SPIDER.reward);
+      A.fx(s.x, s.y - 10, '+' + got + ' ' + A.ICON.mushroom, '#fff3b0');
       A.Audio.win();
-      if (by === 'player' || by === 'soldier') A.UI.toast(A.t('toast_spider'));
+      A.UI.toast(A.t('toast_spider', got));
+      A.Save.mark();
+    }
+  }
+
+  function spawnCreature(dt) {
+    const s = A.state;
+    s.spiderT = Math.max(0, s.spiderT - dt);
+    if (E.spiders.length === 0 && s.spiderT <= 0) {
+      E.spiders.push(E.makeSpider());
+      s.spiderT = C.SPIDER.interval;
+      A.UI.toast(A.t('toast_spider_spawn'));
+      A.Audio.hurt();
+      A.Save.mark();
     }
   }
 
   function updateSpider(s, dt) {
-    if (s.state === 'dead') {
-      s.respawn -= dt;
-      if (s.respawn <= 0) {
-        s.hp = s.maxhp; s.state = 'wander'; s.target = null;
-        placeSpider(s); s.wx = s.x; s.wy = s.y;
-      }
-      return;
-    }
     const P = E.player;
     s.flash = Math.max(0, s.flash - dt);
     s.cd -= dt;
@@ -375,7 +386,8 @@
       a.flash = Math.max(0, a.flash - dt);
       if (a.kind === 'soldier') updateSoldier(a, dt); else updateWorker(a, dt);
     }
-    for (const sp of E.spiders) updateSpider(sp, dt);
+    for (const sp of E.spiders.slice()) updateSpider(sp, dt);
+    spawnCreature(dt);
 
     // личинки
     for (let i = s.queue.length - 1; i >= 0; i--) {

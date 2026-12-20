@@ -57,25 +57,83 @@
 
   // Камера жёстко следует за игроком: никакого сглаживания — значит, нет и «подёргиваний»
   A.updateCamera = function () {
-    const P = E.player, bb = W.bb;
-    const x0 = bb.x0 + cam.vw / 2, x1 = bb.x1 - cam.vw / 2, y0 = bb.y0 + cam.vh / 2, y1 = bb.y1 - cam.vh / 2;
-    cam.x = x0 < x1 ? Math.max(x0, Math.min(x1, P.x)) : (bb.x0 + bb.x1) / 2;
-    cam.y = y0 < y1 ? Math.max(y0, Math.min(y1, P.y)) : (bb.y0 + bb.y1) / 2;
+    const P = E.player;
+    cam.x = P.x; cam.y = P.y;
   };
 
   // ---------- предметы ----------
-  function drawItem(c, t, x, y, s) {
+  function leafPine(c) {                 // хвоинки сосны: два тонких острых «шила» из одной чешуйки
+    for (let d = -1; d <= 1; d += 2) {
+      c.fillStyle = d < 0 ? '#2b6a36' : '#3a8744';
+      c.beginPath(); c.moveTo(-9, -1.1);
+      c.quadraticCurveTo(0, d * 1.9 - 1.1, 10.5, d * 2.8);
+      c.quadraticCurveTo(0, d * 1.9 + 1.2, -9, 1.1);
+      c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = 0.4;
+      c.beginPath(); c.moveTo(-8, d * 0.1); c.quadraticCurveTo(0, d * 1.7, 8.5, d * 2.4); c.stroke();
+    }
+    c.fillStyle = '#8a5a2e';
+    c.beginPath(); c.ellipse(-9.4, 0, 1.7, 1.9, 0, 0, TAU); c.fill();
+    c.fillStyle = '#b98a52';
+    c.beginPath(); c.ellipse(-9.9, 0, 0.7, 1.1, 0, 0, TAU); c.fill();
+  }
+
+  function leafBirch(c) {                // берёза: яйцевидный лист, зубчатый край, вытянутый кончик
+    c.strokeStyle = '#5d7a2c'; c.lineWidth = 0.9; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-12, 0); c.lineTo(-7, 0); c.stroke();
+    const N = 16, up = [], dn = [];
+    for (let i = 0; i <= N; i++) {
+      const x = i / N;
+      let w = 6.4 * Math.pow(Math.sin(Math.PI * Math.pow(x, 0.62)), 0.85);
+      if (x > 0.78) w *= 1 - (x - 0.78) * 0.9;
+      const tooth = (i & 1) ? 1.14 : 0.88;
+      up.push([-7 + x * 17, -w * tooth]); dn.push([-7 + x * 17, w * tooth]);
+    }
+    c.fillStyle = '#7cc04a';
+    c.beginPath(); c.moveTo(up[0][0], 0);
+    up.forEach(function (q) { c.lineTo(q[0], q[1]); });
+    for (let i = N; i >= 0; i--) c.lineTo(dn[i][0], dn[i][1]);
+    c.closePath(); c.fill();
+    c.strokeStyle = '#4b8a2a'; c.lineWidth = 0.8;
+    c.beginPath(); c.moveTo(-7, 0); c.lineTo(9.5, 0); c.stroke();
+    c.lineWidth = 0.5;
+    c.beginPath();
+    for (let k = 0; k < 4; k++) { const x = -3 + k * 3.4; c.moveTo(x, 0); c.lineTo(x + 3, -3.6 + k * 0.5); c.moveTo(x, 0); c.lineTo(x + 3, 3.6 - k * 0.5); }
+    c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.16)';
+    c.beginPath(); c.ellipse(1, -2, 5, 1.3, 0, 0, TAU); c.fill();
+  }
+
+  function leafMaple(c) {                // клён: пальчато-лопастной лист, пять лопастей
+    const tips = [[-76, 7.6], [-38, 10], [0, 11.4], [38, 10], [76, 7.6]];
+    const P = function (deg, r) { const a = deg * Math.PI / 180; return [Math.cos(a) * r, Math.sin(a) * r]; };
+    c.strokeStyle = '#8a4a1c'; c.lineWidth = 0.9; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-2, 0); c.lineTo(-11, 0); c.stroke();
+    const pts = [P(-135, 2.6), P(-97, 4.6)];
+    tips.forEach(function (t, i) {
+      pts.push(P(t[0], t[1]));
+      if (i < tips.length - 1) pts.push(P((t[0] + tips[i + 1][0]) / 2, 5.6));
+    });
+    pts.push(P(97, 4.6), P(135, 2.6));
+    c.fillStyle = '#d2672a';
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    pts.forEach(function (q) { c.lineTo(q[0], q[1]); });
+    c.closePath(); c.fill();
+    c.strokeStyle = '#9c3f14'; c.lineWidth = 0.6;
+    c.beginPath();
+    tips.forEach(function (t) { const q = P(t[0], t[1] * 0.92); c.moveTo(-1, 0); c.lineTo(q[0], q[1]); });
+    c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.14)';
+    c.beginPath(); c.ellipse(3, -2, 4, 1.2, -0.3, 0, TAU); c.fill();
+  }
+
+  function drawItem(c, t, x, y, s, sub) {
     c.save(); c.translate(x, y); c.scale(s, s);
     if (t === 'leaf') {
       c.rotate(0.6);
-      c.fillStyle = '#3f9a3a';
-      c.beginPath(); c.ellipse(0, 0, 10, 5.5, 0, 0, TAU); c.fill();
-      c.fillStyle = 'rgba(255,255,255,.18)';
-      c.beginPath(); c.ellipse(-1, -1.5, 7, 2, 0, 0, TAU); c.fill();
-      c.strokeStyle = '#1f6a25'; c.lineWidth = 1;
-      c.beginPath(); c.moveTo(-10, 0); c.lineTo(10, 0); c.stroke();
-      c.lineWidth = 0.6;
-      c.beginPath(); c.moveTo(-3, 0); c.lineTo(0, -3); c.moveTo(1, 0); c.lineTo(4, -3); c.moveTo(-3, 0); c.lineTo(0, 3); c.moveTo(1, 0); c.lineTo(4, 3); c.stroke();
+      if (sub === 'birch') leafBirch(c);
+      else if (sub === 'maple') leafMaple(c);
+      else leafPine(c);
     } else if (t === 'nut') {
       c.fillStyle = '#9a6a3a';
       c.beginPath(); c.ellipse(0, 1, 7.5, 8.5, 0, 0, TAU); c.fill();
@@ -164,10 +222,10 @@
     ell(c, 0.5, 2.2, 19, 7.5, 'rgba(0,0,0,.22)');
     legs(c, p.leg, 1.3, [3.8, 0.8, -2.2], 1.7, 1.0, anim, o.still);
     // гастер (брюшко)
-    ell(c, -10.8, 0, 7.4, 5.4, body);
-    bands(c, -10.8, 7.4, 5.4, 4, 'rgba(255,255,255,.08)');
-    ell(c, -11.6, -1.9, 4.3, 1.5, p.gloss);
-    ell(c, -18, 0, 0.9, 0.9, p.leg);
+    ell(c, -10.4, 0, 5.6, 4.1, body);
+    bands(c, -10.4, 5.6, 4.1, 3, 'rgba(255,255,255,.08)');
+    ell(c, -11, -1.5, 3.2, 1.1, p.gloss);
+    ell(c, -16.2, 0, 0.8, 0.8, p.leg);
     // стебелёк
     ell(c, -4.9, 0, 1.4, 2.0, body);
     // мезосома: проподеум, мезонотум, пронотум
@@ -184,7 +242,7 @@
     const ty = o.carry ? 0.5 : 1.4;
     for (let s = -1; s <= 1; s += 2) mandible(c, p.mand, s, 12.4, 2.5, 16.4, ty, 1.6);
     antennae(c, p.leg, 12.2, 1.4, 4.8, 0.75, Math.sin(anim * 0.55) * 0.8, 5.5);
-    if (o.carry) drawItem(c, o.carry, 16.5, 0, 0.9);
+    if (o.carry) drawItem(c, o.carry, 16.5, 0, 0.9, o.sub);
   }
 
   function modelSoldier(c, p, anim, o) {
@@ -192,10 +250,10 @@
     ell(c, 0.5, 2.6, 24, 9.5, 'rgba(0,0,0,.24)');
     legs(c, p.leg, 1.8, [4.8, 0.8, -3.0], 2.8, 1.2, anim, o.still);
     // гастер: крупный, с железами
-    ell(c, -13, 0, 8.9, 6.6, body);
-    bands(c, -13, 8.9, 6.6, 4, 'rgba(255,255,255,.08)', 0.9);
-    ell(c, -14, -2.3, 5, 1.7, p.gloss);
-    ell(c, -22.2, 0, 1.1, 1.1, p.leg);
+    ell(c, -12.6, 0, 6.9, 5.1, body);
+    bands(c, -12.6, 6.9, 5.1, 3, 'rgba(255,255,255,.08)', 0.9);
+    ell(c, -13.4, -1.9, 3.8, 1.3, p.gloss);
+    ell(c, -19.6, 0, 1, 1, p.leg);
     ell(c, -5.8, 0, 1.6, 2.3, body);
     // усиленная мезосома
     ell(c, -3.1, 0, 3.0, 2.8, body);
@@ -232,7 +290,7 @@
       }
     }
     antennae(c, p.leg, 14.2, 3.3, 5.0, 0.9, Math.sin(anim * 0.55) * 0.8, 6);
-    if (o.carry) drawItem(c, o.carry, 25.5, 0, 0.9);
+    if (o.carry) drawItem(c, o.carry, 25.5, 0, 0.9, o.sub);
   }
 
   function modelQueen(c, p, anim, o) {
@@ -241,22 +299,22 @@
     legs(c, p.leg, 2.3, [8.5, 2.5, -4.2], 6.0, 1.75, anim, o.still);
     // гастер: огромный, растянутый (физиогастрия), между тергитами светлые перепонки
     c.save();
-    c.beginPath(); c.ellipse(-31.5, 0, 19.5, 12.8, 0, 0, TAU); c.clip();
-    c.fillStyle = body; c.fillRect(-52, -14, 42, 28);
+    c.beginPath(); c.ellipse(-29.5, 0, 16.5, 10.8, 0, 0, TAU); c.clip();
+    c.fillStyle = body; c.fillRect(-48, -12, 36, 24);
     c.strokeStyle = 'rgba(196,166,124,.62)'; c.lineWidth = 1.9; c.lineCap = 'round';
     for (let k = 1; k <= 6; k++) {
-      const x = -51 + 39 * k / 7;
-      c.beginPath(); c.moveTo(x, -13); c.quadraticCurveTo(x - 2.2, 0, x, 13); c.stroke();
+      const x = -46 + 33 * k / 7;
+      c.beginPath(); c.moveTo(x, -11); c.quadraticCurveTo(x - 2, 0, x, 11); c.stroke();
     }
     c.fillStyle = 'rgba(214,196,160,.2)';          // бархатистый матовый отлив волосков
     for (let i = 0; i < 46; i++) {
       const a = i * 2.399, r = Math.sqrt((i + 1) / 46);
-      const hx = -31.5 + Math.cos(a) * 17.5 * r, hy = Math.sin(a) * 11 * r;
+      const hx = -29.5 + Math.cos(a) * 14.8 * r, hy = Math.sin(a) * 9.3 * r;
       c.fillRect(hx, hy, 1.7, 0.5);
     }
     c.restore();
-    ell(c, -29, -4.8, 10.5, 2.6, p.gloss);
-    ell(c, -51, 0, 1.3, 1.3, p.leg);
+    ell(c, -27, -4, 8.8, 2.2, p.gloss);
+    ell(c, -46, 0, 1.2, 1.2, p.leg);
     // стебелёк: одна вертикальная чешуйка
     ell(c, -12.4, 0, 1.8, 3.8, body);
     // мезосома: массивная, с рубцами от крыльев
@@ -288,50 +346,61 @@
     c.restore();
   }
 
-  // Картинка муравья для меню «Армия»
-  const PREV = { worker: { sc: 5.0, cx: 1.8 }, soldier: { sc: 4.1, cx: 1.5 }, queen: { sc: 2.6, cx: -8.5 } };
-  A.drawAntPreview = function (cv, kind, mul) {
+  // Картинки для меню «Армия» и бестиария
+  const PREV = {
+    worker: { sc: 5.0, cx: 2.9 }, soldier: { sc: 4.1, cx: 2.7 }, queen: { sc: 2.7, cx: -6 },
+    spider: { sc: 3.2, cx: -2.5 },
+    'leaf:pine': { sc: 5.2, cx: 0 }, 'leaf:birch': { sc: 5.2, cx: 0 }, 'leaf:maple': { sc: 5.6, cx: 0 },
+    nut: { sc: 6.5, cx: 0 }, mushroom: { sc: 6.5, cx: 0 }
+  };
+  A.drawPreview = function (cv, kind, mul) {
     mul = mul || 1;
-    const c = cv.getContext('2d'), p = { sc: PREV[kind].sc * mul, cx: PREV[kind].cx };
+    const p = PREV[kind];
+    if (!p) return;
+    const c = cv.getContext('2d'), sc = p.sc * mul;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, cv.width, cv.height);
     c.save();
-    c.translate(cv.width / 2 - p.cx * p.sc, cv.height / 2);
-    drawAnt(c, 0, 0, 0, p.sc, kind, 0, { still: true });
+    c.translate(cv.width / 2 - p.cx * sc, cv.height / 2);
+    if (kind === 'worker' || kind === 'soldier' || kind === 'queen') drawAnt(c, 0, 0, 0, sc, kind, 0, { still: true });
+    else if (kind === 'spider') drawSpider(c, 0, 0, 0, sc, 0, false);
+    else if (kind.indexOf('leaf:') === 0) { c.rotate(-0.35); drawItem(c, 'leaf', 0, 0, sc, kind.slice(5)); }
+    else drawItem(c, kind, 0, 0, sc);
     c.restore();
   };
+  A.drawAntPreview = A.drawPreview;
 
   // ---------- паук ----------
-  function drawSpider(s) {
-    g.save(); g.translate(s.x, s.y); g.rotate(s.ang); g.scale(1.45, 1.45);
-    g.fillStyle = 'rgba(0,0,0,.25)';
-    g.beginPath(); g.ellipse(0, 3, 17, 11, 0, 0, TAU); g.fill();
-    const col = s.flash > 0 ? '#ffd8d0' : '#4a4a52';
-    g.strokeStyle = '#33333a'; g.lineWidth = 1.7; g.lineCap = 'round'; g.lineJoin = 'round';
+  function drawSpider(c, x, y, ang, sc, anim, flash) {
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(sc, sc);
+    c.fillStyle = 'rgba(0,0,0,.25)';
+    c.beginPath(); c.ellipse(0, 3, 17, 11, 0, 0, TAU); c.fill();
+    const col = flash ? '#ffd8d0' : '#4a4a52';
+    c.strokeStyle = '#33333a'; c.lineWidth = 1.7; c.lineCap = 'round'; c.lineJoin = 'round';
     for (let side = -1; side <= 1; side += 2) {
       for (let i = 0; i < 4; i++) {
-        const ph = s.anim * 1.2 + i * 1.6 + (side > 0 ? Math.PI : 0) + (i % 2) * 0.8;
+        const ph = anim * 1.2 + i * 1.6 + (side > 0 ? Math.PI : 0) + (i % 2) * 0.8;
         const sw = Math.sin(ph) * 3;
         const bx = 7 - i * 3.6;
         const spread = (i - 1.5) * 4.5;
-        g.beginPath();
-        g.moveTo(bx, side * 3);
-        g.lineTo(bx + spread * 0.7 + sw * 0.4, side * 12);
-        g.lineTo(bx + spread * 1.5 + sw, side * 19);
-        g.stroke();
+        c.beginPath();
+        c.moveTo(bx, side * 3);
+        c.lineTo(bx + spread * 0.7 + sw * 0.4, side * 12);
+        c.lineTo(bx + spread * 1.5 + sw, side * 19);
+        c.stroke();
       }
     }
-    g.fillStyle = col;
-    g.beginPath(); g.ellipse(-8, 0, 10.5, 8.5, 0, 0, TAU); g.fill();
-    g.fillStyle = 'rgba(20,20,26,.45)';
-    g.beginPath(); g.ellipse(-8, 0, 3, 6, 0, 0, TAU); g.fill();
-    g.fillStyle = s.flash > 0 ? '#ffd8d0' : '#5c5c66';
-    g.beginPath(); g.ellipse(4.5, 0, 6.8, 5.6, 0, 0, TAU); g.fill();
-    g.fillStyle = '#d63a2c';
-    g.beginPath(); g.arc(9, -2.2, 1.3, 0, TAU); g.arc(9, 2.2, 1.3, 0, TAU); g.arc(7.4, -3.6, 0.9, 0, TAU); g.arc(7.4, 3.6, 0.9, 0, TAU); g.fill();
-    g.strokeStyle = '#26262c'; g.lineWidth = 1.3;
-    g.beginPath(); g.moveTo(10.5, -1); g.lineTo(13, -1.8); g.moveTo(10.5, 1); g.lineTo(13, 1.8); g.stroke();
-    g.restore();
+    c.fillStyle = col;
+    c.beginPath(); c.ellipse(-8, 0, 10.5, 8.5, 0, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(20,20,26,.45)';
+    c.beginPath(); c.ellipse(-8, 0, 3, 6, 0, 0, TAU); c.fill();
+    c.fillStyle = flash ? '#ffd8d0' : '#5c5c66';
+    c.beginPath(); c.ellipse(4.5, 0, 6.8, 5.6, 0, 0, TAU); c.fill();
+    c.fillStyle = '#d63a2c';
+    c.beginPath(); c.arc(9, -2.2, 1.3, 0, TAU); c.arc(9, 2.2, 1.3, 0, TAU); c.arc(7.4, -3.6, 0.9, 0, TAU); c.arc(7.4, 3.6, 0.9, 0, TAU); c.fill();
+    c.strokeStyle = '#26262c'; c.lineWidth = 1.3;
+    c.beginPath(); c.moveTo(10.5, -1); c.lineTo(13, -1.8); c.moveTo(10.5, 1); c.lineTo(13, 1.8); c.stroke();
+    c.restore();
   }
 
   function hpBar(x, y, w, v, col) {
@@ -346,17 +415,33 @@
     return Math.abs(x - cam.x) < cam.vw / 2 + m && Math.abs(y - cam.y) < cam.vh / 2 + m;
   }
 
+  function pondPath(p) {
+    if (!p.path) {
+      p.path = new Path2D();
+      p.pts.forEach(function (q, i) { if (i) p.path.lineTo(q.x, q.y); else p.path.moveTo(q.x, q.y); });
+      p.path.closePath();
+    }
+    return p.path;
+  }
+
   function drawGround(time) {
-    const x0 = cam.x - cam.vw / 2, y0 = cam.y - cam.vh / 2;
+    const x0 = cam.x - cam.vw / 2, y0 = cam.y - cam.vh / 2, CE = C.CENTER;
     if (!groundPat) groundPat = makeGround();
     if (!shapePath) shapePath = makeShape();
 
-    // за краем карты — тёмная земля, по границе — бровка
-    g.fillStyle = '#17110a';
+    // остров окружён водой со всех сторон: пустоты за краем нет
+    g.fillStyle = '#2b7a8e';
     g.fillRect(x0 - 4, y0 - 4, cam.vw + 8, cam.vh + 8);
     g.lineJoin = 'round';
-    g.strokeStyle = '#3b2a1a'; g.lineWidth = 44;
-    g.stroke(shapePath);
+    g.strokeStyle = 'rgba(120,205,220,.14)'; g.lineWidth = 320; g.stroke(shapePath);
+    g.strokeStyle = 'rgba(120,205,220,.16)'; g.lineWidth = 200; g.stroke(shapePath);
+    g.strokeStyle = 'rgba(150,220,230,.2)';  g.lineWidth = 110; g.stroke(shapePath);
+    const k = (time * 0.12) % 1;                         // медленная волна от берега
+    g.save();
+    g.translate(CE.x, CE.y); g.scale(1.02 + k * 0.05, 1.02 + k * 0.05); g.translate(-CE.x, -CE.y);
+    g.strokeStyle = 'rgba(255,255,255,' + (0.25 * (1 - k)) + ')'; g.lineWidth = 3; g.stroke(shapePath);
+    g.restore();
+    g.strokeStyle = '#cdbb86'; g.lineWidth = 64; g.stroke(shapePath);   // песчаный берег
 
     g.save();
     g.clip(shapePath);
@@ -367,26 +452,26 @@
       g.fillStyle = 'rgba(112,82,46,.2)';
       g.beginPath(); g.ellipse(p.x, p.y, p.rx, p.ry, p.a, 0, TAU); g.fill();
     }
-    g.strokeStyle = 'rgba(0,0,0,.24)'; g.lineWidth = 12;
-    g.stroke(shapePath);
+    g.strokeStyle = 'rgba(205,187,134,.5)'; g.lineWidth = 80; g.stroke(shapePath);
+    g.strokeStyle = 'rgba(205,187,134,.95)'; g.lineWidth = 36; g.stroke(shapePath);
     g.restore();
 
-    // пруды
+    // водоёмы неправильной формы
     for (const p of W.ponds) {
       if (Math.abs(p.x - cam.x) > cam.vw / 2 + p.r + 40 || Math.abs(p.y - cam.y) > cam.vh / 2 + p.r + 40) continue;
-      g.fillStyle = '#c4b27a';
-      g.beginPath(); g.arc(p.x, p.y, p.r + 12, 0, TAU); g.fill();
-      g.fillStyle = '#2c7b8f';
-      g.beginPath(); g.arc(p.x, p.y, p.r, 0, TAU); g.fill();
-      g.fillStyle = '#3796aa';
-      g.beginPath(); g.arc(p.x - p.r * 0.1, p.y - p.r * 0.1, p.r * 0.72, 0, TAU); g.fill();
+      const path = pondPath(p);
+      g.save(); g.translate(p.x, p.y);
+      g.strokeStyle = '#cdbb86'; g.lineWidth = 28; g.stroke(path);
+      g.fillStyle = '#2b7a8e'; g.fill(path);
+      g.save(); g.scale(0.72, 0.72); g.fillStyle = '#3796aa'; g.fill(path); g.restore();
       g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2;
       for (let i = 0; i < 2; i++) {
-        const k = ((time * 0.15 + i * 0.5) % 1);
-        g.globalAlpha = 1 - k;
-        g.beginPath(); g.arc(p.x + p.r * 0.1, p.y + p.r * 0.05, p.r * (0.2 + k * 0.6), 0, TAU); g.stroke();
+        const q = ((time * 0.15 + i * 0.5) % 1);
+        g.globalAlpha = 1 - q;
+        g.save(); g.scale(0.25 + q * 0.6, 0.25 + q * 0.6); g.stroke(path); g.restore();
       }
       g.globalAlpha = 1;
+      g.restore();
     }
   }
 
@@ -446,17 +531,19 @@
   function drawNodes(time) {
     const S = C.ITEM_SCALE, P = E.player;
     for (const n of W.nodes) {
-      if (!inView(n.x, n.y, 40)) continue;
+      if (!inView(n.x, n.y, 60)) continue;
       const bob = Math.sin(time * 2 + n.bob) * 0.8;
       g.fillStyle = 'rgba(0,0,0,.2)';
       g.beginPath(); g.ellipse(n.x, n.y + 7 * S * 0.8, 8 * S, 3.2 * S, 0, 0, TAU); g.fill();
-      drawItem(g, n.type, n.x, n.y + bob, S);
+      drawItem(g, n.type, n.x, n.y + bob, S, n.sub);
     }
-    // подсветка еды, которую можно собрать
+    // сколько раз ещё можно добыть — показываем, только когда игрок касается ресурса
     if (P.near && !P.carry) {
-      const n = P.near, k = 0.5 + 0.5 * Math.sin(time * 6);
-      g.strokeStyle = 'rgba(255,240,170,' + (0.45 + 0.4 * k) + ')'; g.lineWidth = 2.5;
-      g.beginPath(); g.arc(n.x, n.y, 24 + k * 3, 0, TAU); g.stroke();
+      const n = P.near;
+      g.textAlign = 'center'; g.font = 'bold 13px system-ui, sans-serif';
+      g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.6)'; g.fillStyle = '#fff3b0';
+      const txt = '×' + n.amount;
+      g.strokeText(txt, n.x, n.y - n.hr - 10); g.fillText(txt, n.x, n.y - n.hr - 10);
     }
   }
 
@@ -490,24 +577,29 @@
   function drawMini() {
     const bb = W.bb, k = miniK, ox = bb.x0, oy = bb.y0;
     mg.setTransform(1, 0, 0, 1, 0, 0);
-    mg.clearRect(0, 0, mini.width, mini.height);
+    mg.fillStyle = '#2b7a8e';
+    mg.fillRect(0, 0, mini.width, mini.height);
     mg.fillStyle = '#3d5f27';
     mg.beginPath();
     W.poly.forEach(function (q, i) { const x = (q.x - ox) * k, y = (q.y - oy) * k; if (i) mg.lineTo(x, y); else mg.moveTo(x, y); });
     mg.closePath(); mg.fill();
-    mg.strokeStyle = '#6b4a2a'; mg.lineWidth = 1.5 * cam.dpr; mg.stroke();
-    mg.fillStyle = '#2f8aa0';
-    for (const p of W.ponds) { mg.beginPath(); mg.arc((p.x - ox) * k, (p.y - oy) * k, p.r * k, 0, TAU); mg.fill(); }
+    mg.strokeStyle = '#cdbb86'; mg.lineWidth = 1.5 * cam.dpr; mg.stroke();
+    mg.fillStyle = '#2b7a8e';
+    for (const p of W.ponds) {
+      mg.beginPath();
+      p.pts.forEach(function (q, i) { const x = (p.x + q.x - ox) * k, y = (p.y + q.y - oy) * k; if (i) mg.lineTo(x, y); else mg.moveTo(x, y); });
+      mg.closePath(); mg.fill();
+    }
     mg.fillStyle = '#7a5230';
     mg.beginPath(); mg.arc((N.x - ox) * k, (N.y - oy) * k, 5 * cam.dpr, 0, TAU); mg.fill();
     const cols = { leaf: '#8be36a', nut: '#d9a066', mushroom: '#ff6b57' };
-    for (const n of W.nodes) { mg.fillStyle = cols[n.type]; mg.fillRect((n.x - ox) * k - 1, (n.y - oy) * k - 1, 2 * cam.dpr, 2 * cam.dpr); }
+    for (const n of W.nodes) { mg.fillStyle = cols[n.type]; mg.beginPath(); mg.arc((n.x - ox) * k, (n.y - oy) * k, 2.4 * cam.dpr, 0, TAU); mg.fill(); }
     for (const a of E.ants) {
       mg.fillStyle = a.kind === 'soldier' ? '#ff8a5c' : '#101010';
       mg.beginPath(); mg.arc((a.x - ox) * k, (a.y - oy) * k, 1.8 * cam.dpr, 0, TAU); mg.fill();
     }
     mg.fillStyle = '#c9c9d4';
-    for (const s of E.spiders) { if (s.state === 'dead') continue; mg.beginPath(); mg.arc((s.x - ox) * k, (s.y - oy) * k, 3.2 * cam.dpr, 0, TAU); mg.fill(); }
+    for (const s of E.spiders) { mg.beginPath(); mg.arc((s.x - ox) * k, (s.y - oy) * k, 3.2 * cam.dpr, 0, TAU); mg.fill(); }
     const P = E.player;
     mg.fillStyle = '#fff'; mg.strokeStyle = '#000'; mg.lineWidth = 1;
     mg.beginPath(); mg.arc((P.x - ox) * k, (P.y - oy) * k, 3 * cam.dpr, 0, TAU); mg.fill(); mg.stroke();
@@ -530,14 +622,13 @@
     for (const a of E.ants) {
       if (!inView(a.x, a.y, 40)) continue;
       const sol = a.kind === 'soldier';
-      drawAnt(g, a.x, a.y, a.ang, sol ? 0.95 : 0.85, a.kind, a.anim, { carry: a.carry, flash: a.flash > 0, still: false });
+      drawAnt(g, a.x, a.y, a.ang, sol ? 0.95 : 0.85, a.kind, a.anim, { carry: a.carry, sub: a.carrySub, flash: a.flash > 0, still: false });
       if (a.hp < a.maxhp) hpBar(a.x, a.y - (sol ? 17 : 13), sol ? 20 : 15, a.hp / a.maxhp, '#ff8a5c');
     }
 
     for (const sp of E.spiders) {
-      if (sp.state === 'dead') continue;
       if (!inView(sp.x, sp.y, 50)) continue;
-      drawSpider(sp);
+      drawSpider(g, sp.x, sp.y, sp.ang, 1.45, sp.anim, sp.flash > 0);
       if (sp.hp < sp.maxhp) hpBar(sp.x, sp.y - 34, 30, sp.hp / sp.maxhp, '#ff5a4a');
       if (sp.state === 'chase') {
         g.textAlign = 'center';
@@ -547,21 +638,11 @@
       }
     }
 
-    // игрок — та же модель, что у рабочего, только чуть крупнее и с мягким кольцом
+    // игрок — точно такого же размера и вида, как рабочий муравей
     const P = E.player;
-    g.fillStyle = 'rgba(255,240,170,.2)';
-    g.beginPath(); g.arc(P.x, P.y, 19, 0, TAU); g.fill();
-    g.strokeStyle = 'rgba(255,240,170,.65)'; g.lineWidth = 1.5;
-    g.beginPath(); g.arc(P.x, P.y, 19, 0, TAU); g.stroke();
-    drawAnt(g, P.x, P.y, P.ang, 1.0, 'worker', P.anim, { carry: P.carry, flash: P.flash > 0, still: !P.moving });
-    if (P.hp < P.maxhp) hpBar(P.x, P.y - 22, 26, P.hp / P.maxhp, '#6fe36a');
-    if (P.gnode && P.gather > 0) {
-      const n = P.gnode;
-      g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 6;
-      g.beginPath(); g.arc(n.x, n.y, 26, 0, TAU); g.stroke();
-      g.strokeStyle = '#ffd56b'; g.lineWidth = 4;
-      g.beginPath(); g.arc(n.x, n.y, 26, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, P.gather)); g.stroke();
-    }
+    drawAnt(g, P.x, P.y, P.ang, 0.85, 'worker', P.anim, { carry: P.carry, sub: P.carrySub, flash: P.flash > 0, still: !P.moving });
+    if (P.hp < P.maxhp) hpBar(P.x, P.y - 16, 22, P.hp / P.maxhp, '#6fe36a');
+    if (P.gnode && P.gather > 0) hpBar(P.x, P.y - (P.hp < P.maxhp ? 24 : 16), 22, P.gather, '#ffd56b');   // полоска сбора
 
     drawFx();
     drawNight();

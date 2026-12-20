@@ -1,4 +1,4 @@
-ANTS WORLD EMPERY  (Alpha 0.2)
+ANTS WORLD EMPERY  (Alpha 0.3)
 2D top-down ant colony game for phones. Runs in any modern browser.
 
 HOW TO RUN
@@ -10,25 +10,30 @@ HOW TO RUN
 
 CONTROLS
 - Joystick (bottom-left): move. On a computer: WASD / arrows.
-- Gather button (bottom-right): stand next to food and HOLD it until the circle fills. On a computer: hold Space or E.
+- Gather button (bottom-right): appears ONLY while you touch a resource. HOLD it until the bar fills
+  (on a computer: hold Space or E). One hold = 1 unit.
 - Flag: soldiers follow you / guard the nest. On a computer: R.
-- Menu buttons (top-left): Colony, Army, Quests, Settings.
+- Menu buttons (top-left): Colony, Army, Bestiary, Quests, Settings.
 - The player cannot attack. Run to the nest or call soldiers when a spider chases you.
 
 GAMEPLAY
-- You start with no workers and no resources. Collect 15 leaves by hand, then create a worker in the Army menu.
-- Workers carry food by themselves, soldiers fight spiders. Upgrade Storage, Nursery and Barracks in the Colony menu.
-- Spiders never come close to the nest (the safe zone is invisible).
-- If a spider eats you, you respawn in the nest and lose 10% of mushrooms.
-- Progress is saved automatically in the browser (Alpha 0.2 uses a new save slot).
+- You start with no workers and no resources.
+- Only 4 resources exist at once: 2 leaves, 1 acorn, 1 mushroom. One resource can be gathered 300-1000 times,
+  then it is used up and a new one grows somewhere near the nest.
+- Leaves have shapes and chances: pine needle (50%, 300-450 times), birch (35%, 450-700), maple (15%, 700-1000).
+- A worker costs 1 mushroom. Workers carry food by themselves, soldiers fight spiders.
+- Only one creature (spider) can be on the map; a new one appears no more often than once per 5 minutes.
+- The island is surrounded by water. Small ponds have different shapes.
+- Bestiary has two groups: Plants and Creatures.
+- Progress is saved automatically (every few seconds, on every important action and when you leave).
+  Settings -> Saving: save now, show/copy a save code, load from a code (moves progress between devices).
 
-WHAT'S NEW IN ALPHA 0.2
-- Smooth walking: camera locked to the player, smoothed frame time, pixel-snapped camera, only the visible ground is painted.
-- Bigger world with an irregular (non-square) shape and a rim at the edge.
-- New anatomical models: worker (= player), soldier (huge heart-shaped head, toothed mandibles), queen (Lasius niger style).
-  Previews are in the Army menu.
-- Invisible nest safe zone, bigger resources, manual gathering (hold the button), no bite button.
-- Automatic fullscreen + landscape, manifest.json for installing as an app.
+WHAT'S NEW IN ALPHA 0.3
+- Resource limits, 300-1000 gathers per resource, three leaf shapes, no circles around player/resources.
+- Water around the island, irregular ponds, a bit bigger map.
+- Bestiary menu (Plants / Creatures). Player is worker-sized. Player and worker 10% slower.
+- One creature per 5 minutes. Worker costs 1 mushroom. Smaller resource panel. Smaller ant abdomens.
+- Gather button only on touching a resource. Full progress saving (world, resources, player, spider timer) with backup and export code.
 
 FILES
 index.html        page
