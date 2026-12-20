@@ -1,17 +1,18 @@
 (function (A) {
   'use strict';
 
-  const I = A.Input = { mx: 0, my: 0, sx: 0, sy: 0, kx: 0, ky: 0, bite: false, biteBtn: false, keys: {} };
+  const I = A.Input = { mx: 0, my: 0, sx: 0, sy: 0, kx: 0, ky: 0, gather: false, gatherBtn: false, keys: {} };
 
   const stick = document.getElementById('stick');
   const knob = document.getElementById('knob');
-  const R = 48;
+  let R = 48;
   let pid = null, cx = 0, cy = 0;
 
   function setKnob(dx, dy) { knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
 
   function moveStick(e) {
     let dx = e.clientX - cx, dy = e.clientY - cy;
+    if (A.Display && A.Display.rot) { const t = dx; dx = dy; dy = -t; } // экран повёрнут на 90°
     const d = Math.hypot(dx, dy);
     if (d > R) { dx = dx / d * R; dy = dy / d * R; }
     setKnob(dx, dy);
@@ -29,6 +30,7 @@
     try { stick.setPointerCapture(pid); } catch (err) { /* ignore */ }
     const r = stick.getBoundingClientRect();
     cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+    R = stick.offsetWidth * 0.375;
     moveStick(e);
     e.preventDefault();
   });
@@ -37,21 +39,21 @@
   stick.addEventListener('pointercancel', endStick);
   stick.addEventListener('lostpointercapture', endStick);
 
-  // Кнопка укуса: пока держим — муравей кусает
-  const bite = document.getElementById('btn-bite');
-  let bpid = null;
-  bite.addEventListener('pointerdown', function (e) {
-    bpid = e.pointerId;
-    try { bite.setPointerCapture(bpid); } catch (err) { /* ignore */ }
-    I.biteBtn = true; bite.classList.add('down'); e.preventDefault();
+  // Кнопка сбора: пока держим и рядом есть еда — муравей собирает её
+  const gbtn = document.getElementById('btn-gather');
+  let gpid = null;
+  gbtn.addEventListener('pointerdown', function (e) {
+    gpid = e.pointerId;
+    try { gbtn.setPointerCapture(gpid); } catch (err) { /* ignore */ }
+    I.gatherBtn = true; gbtn.classList.add('down'); e.preventDefault();
   });
-  function biteEnd(e) {
-    if (e.pointerId !== bpid) return;
-    bpid = null; I.biteBtn = false; bite.classList.remove('down');
+  function gatherEnd(e) {
+    if (e.pointerId !== gpid) return;
+    gpid = null; I.gatherBtn = false; gbtn.classList.remove('down');
   }
-  bite.addEventListener('pointerup', biteEnd);
-  bite.addEventListener('pointercancel', biteEnd);
-  bite.addEventListener('lostpointercapture', biteEnd);
+  gbtn.addEventListener('pointerup', gatherEnd);
+  gbtn.addEventListener('pointercancel', gatherEnd);
+  gbtn.addEventListener('lostpointercapture', gatherEnd);
 
   // Кнопка сбора солдат
   const rally = document.getElementById('btn-rally');
@@ -80,6 +82,6 @@
     if (m < 0.15) { x = 0; y = 0; }
     else if (m > 1) { x /= m; y /= m; }
     I.mx = x; I.my = y;
-    I.bite = I.biteBtn || !!k.Space;
+    I.gather = I.gatherBtn || !!k.Space || !!k.KeyE;
   };
 })(window.AWE);

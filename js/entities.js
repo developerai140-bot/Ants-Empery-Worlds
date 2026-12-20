@@ -43,7 +43,7 @@
   E.initPlayer = function () {
     E.player = {
       x: N.x + 80, y: N.y + 10, ang: 0, anim: 0, hp: C.PLAYER.hp, maxhp: C.PLAYER.hp,
-      carry: null, gather: 0, gnode: null, cd: 0, flash: 0, regen: 0, bitet: 0, sgn: 1, moving: false
+      carry: null, gather: 0, gnode: null, near: null, flash: 0, regen: 0, sgn: 1, moving: false
     };
   };
 
@@ -59,7 +59,7 @@
     const lost = Math.floor(s.res.mushroom * 0.1);
     s.res.mushroom -= lost;
     s.stats.deaths++;
-    P.carry = null; P.gnode = null; P.gather = 0;
+    P.carry = null; P.gnode = null; P.near = null; P.gather = 0;
     P.hp = P.maxhp; P.x = N.x + 70; P.y = N.y; P.regen = 0;
     A.Audio.die();
     A.UI.toast(A.t('toast_died', lost));
@@ -79,46 +79,35 @@
     W.collide(P, 6);
 
     P.flash = Math.max(0, P.flash - dt);
-    P.bitet = Math.max(0, P.bitet - dt);
     if (P.regen > 0) P.regen -= dt;
     else if (P.hp < P.maxhp) P.hp = Math.min(P.maxhp, P.hp + 6 * dt);
 
-    // подбор еды: нужно немного постоять рядом
+    // ближайшая еда в пределах досягаемости (сам игрок ничего не подбирает)
+    let best = null;
     if (!P.carry) {
-      let best = null, bd = 30;
+      let bd = C.PLAYER.reach + 14 * C.ITEM_SCALE * 0.6;
       for (const n of W.nodes) {
         const d = Math.hypot(n.x - P.x, n.y - P.y);
         if (d < bd) { bd = d; best = n; }
       }
-      if (best) {
-        if (P.gnode !== best) { P.gnode = best; P.gather = 0; }
-        P.gather += dt / C.PLAYER.gatherTime;
-        if (P.gather >= 1) {
-          P.carry = best.type;
-          W.removeNode(best);
-          P.gnode = null; P.gather = 0;
-          A.Audio.pickup();
-        }
-      } else { P.gnode = null; P.gather = 0; }
     }
+    P.near = best;
+
+    // сбор: нужно зажать кнопку и держать, пока заполнится круг
+    if (best && I.gather) {
+      if (P.gnode !== best) { P.gnode = best; P.gather = 0; }
+      P.gather += dt / C.PLAYER.gatherTime;
+      if (P.gather >= 1) {
+        P.carry = best.type;
+        W.removeNode(best);
+        P.gnode = null; P.gather = 0; P.near = null;
+        A.Audio.pickup();
+      }
+    } else { P.gnode = null; P.gather = 0; }
 
     // сдача в гнездо
     if (P.carry && dist(P, N) < N.r + 12) {
       if (A.deliver(P.carry, 'player', P.x, P.y)) P.carry = null;
-    }
-
-    // укус
-    P.cd -= dt;
-    if (I.bite && P.cd <= 0) {
-      P.cd = C.PLAYER.biteCd;
-      P.bitet = 0.18;
-      let t = null, bd = C.PLAYER.reach;
-      for (const s of E.spiders) {
-        if (s.state === 'dead') continue;
-        const d = dist(P, s);
-        if (d < bd) { bd = d; t = s; }
-      }
-      if (t) { hitSpider(t, C.PLAYER.bite, 'player'); A.Audio.bite(); }
     }
   };
 
@@ -166,7 +155,7 @@
     let best = null, bd = 1e9;
     for (const n of W.nodes) {
       if (n.claimed && n.claimed !== a) continue;
-      if (Math.hypot(n.x - N.x, n.y - N.y) > 1000) continue;
+      if (Math.hypot(n.x - N.x, n.y - N.y) > 1150) continue;
       let danger = false;
       for (const s of E.spiders) if (s.state !== 'dead' && Math.hypot(n.x - s.x, n.y - s.y) < 230) { danger = true; break; }
       if (danger) continue;

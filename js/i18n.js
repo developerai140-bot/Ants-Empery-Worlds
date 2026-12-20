@@ -41,7 +41,11 @@
       rally_off: 'Солдаты охраняют гнездо',
       bestiary: 'Бестиарий',
       spider_name: 'Паук-волк',
-      spider_fact: 'Паук-волк не плетёт сеть, а охотится сам. Один укус опасен для муравья, поэтому нападайте всем отрядом. В зону вокруг гнезда он не заходит.',
+      spider_fact: 'Паук-волк не плетёт сеть, а охотится сам. Один укус опасен для муравья, а вы сами атаковать не умеете — убегайте к гнезду или зовите солдат. Возле гнезда паук не появляется.',
+      queen: 'Королева',
+      queen_d: 'Мать колонии: крупная, с огромным брюшком. Из её яиц появляются все рабочие и солдаты.',
+      gather_btn: 'Собирать',
+      fullscreen: 'Полный экран',
       toast_nursery_full: 'В детской нет места',
       toast_nores: 'Не хватает ресурсов',
       toast_storage: 'Склад полон',
@@ -65,9 +69,9 @@
       reset: 'Сбросить прогресс',
       reset_confirm: 'Нажмите ещё раз — прогресс сотрётся',
       version: 'Версия {0}',
-      hint1: 'Ведите муравья джойстиком. Берите еду и несите в гнездо в центре карты',
-      hint2: 'В меню «Армия» можно создать рабочих. Они сами носят еду',
-      hint3: 'Паук рядом! Бейте его кнопкой укуса или позовите солдат флажком'
+      hint1: 'Подойдите к еде и зажмите кнопку «Собирать» справа, пока не заполнится круг. Потом несите еду в гнездо',
+      hint2: 'Накопите 15 листьев — в меню «Армия» можно создать рабочего. Он сам носит еду',
+      hint3: 'Паук рядом! Бегите к гнезду или позовите солдат флажком'
     },
     en: {
       tagline: 'Build a colony, gather food and defend it from spiders',
@@ -108,7 +112,11 @@
       rally_off: 'Soldiers guard the nest',
       bestiary: 'Bestiary',
       spider_name: 'Wolf spider',
-      spider_fact: 'A wolf spider does not spin a web, it hunts on its own. One bite is dangerous for an ant, so attack as a group. It will not enter the area around the nest.',
+      spider_fact: 'A wolf spider does not spin a web, it hunts on its own. One bite is dangerous for an ant and you cannot attack yourself, so run to the nest or call soldiers. Spiders never come near the nest.',
+      queen: 'Queen',
+      queen_d: 'Mother of the colony: big, with a huge abdomen. Every worker and soldier hatches from her eggs.',
+      gather_btn: 'Gather',
+      fullscreen: 'Fullscreen',
       toast_nursery_full: 'The nursery is full',
       toast_nores: 'Not enough resources',
       toast_storage: 'Storage is full',
@@ -132,9 +140,9 @@
       reset: 'Reset progress',
       reset_confirm: 'Tap again — progress will be erased',
       version: 'Version {0}',
-      hint1: 'Move the ant with the joystick. Pick up food and bring it to the nest in the middle of the map',
-      hint2: 'Create workers in the Army menu. They carry food by themselves',
-      hint3: 'A spider is near! Hit it with the bite button or call soldiers with the flag'
+      hint1: 'Walk up to food and hold the Gather button on the right until the circle fills. Then carry it to the nest',
+      hint2: 'Collect 15 leaves — then you can create a worker in the Army menu. It carries food by itself',
+      hint3: 'A spider is near! Run to the nest or call soldiers with the flag'
     }
   };
 

@@ -1,0 +1,10 @@
+{
+  "name": "Ants World Empery",
+  "short_name": "Ants World",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1f2c16",
+  "theme_color": "#24331a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

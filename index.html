@@ -7,9 +7,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#24331a">
 <title>Ants World Empery</title>
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<div id="app">
 <canvas id="game"></canvas>
 
 <div id="hud" class="hidden">
@@ -38,8 +40,8 @@
   <button id="btn-rally" class="act small" aria-label="Rally">
     <svg viewBox="0 0 24 24"><path d="M6 21V3M6 4h12l-3.5 4L18 12H6"/></svg>
   </button>
-  <button id="btn-bite" class="act" aria-label="Bite">
-    <svg viewBox="0 0 24 24"><path d="M4 3c7 1 10 7 8 18M20 3c-7 1-10 7-8 18"/></svg>
+  <button id="btn-gather" class="act" aria-label="Gather">
+    <svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M5 19h14"/></svg>
   </button>
 </div>
 
@@ -58,11 +60,13 @@
     <div class="ver" id="ver"></div>
   </div>
 </div>
+</div>
 
 <script src="js/config.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/save.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/display.js"></script>
 <script src="js/input.js"></script>
 <script src="js/world.js"></script>
 <script src="js/game.js"></script>

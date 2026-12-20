@@ -40,10 +40,11 @@
     },
     army: function () {
       let h = '<p class="cap" id="army-cap"></p>';
+      h += '<div class="card"><div class="prev"><canvas class="ant-prev" data-kind="queen" width="240" height="144"></canvas>' +
+        '<div><div class="card-h"><b>' + A.t('queen') + '</b></div><p>' + A.t('queen_d') + '</p></div></div></div>';
       ['worker', 'soldier'].forEach(function (k) {
-        h += '<div class="card">' +
-          '<div class="card-h"><b>' + A.t(k + 's') + '</b><span class="lv" id="n-' + k + '"></span></div>' +
-          '<p>' + A.t(k + 's_d') + '</p>' +
+        h += '<div class="card"><div class="prev"><canvas class="ant-prev" data-kind="' + k + '" width="240" height="144"></canvas>' +
+          '<div><div class="card-h"><b>' + A.t(k + 's') + '</b><span class="lv" id="n-' + k + '"></span></div><p>' + A.t(k + 's_d') + '</p></div></div>' +
           '<div class="row"><span class="costs" id="acost-' + k + '"></span>' +
           '<button class="btn" id="abtn-' + k + '" data-act="order" data-arg="' + k + '">' + A.t('make_' + k) + '</button></div>' +
           '</div>';
@@ -67,8 +68,9 @@
       return '<div class="card"><div class="card-h"><b>' + A.t('lang') + '</b></div>' +
         '<div class="seg"><button class="btn" id="lang-ru" data-act="lang" data-arg="ru">Русский</button>' +
         '<button class="btn" id="lang-en" data-act="lang" data-arg="en">English</button></div></div>' +
-        '<div class="card"><div class="row"><b>' + A.t('sound') + '</b><button class="btn" id="tg-sound" data-act="sound"></button></div></div>' +
-        '<div class="card"><div class="row"><b>' + A.t('music') + '</b><button class="btn" id="tg-music" data-act="music"></button></div></div>' +
+        '<div class="card"><div class="row"><b>' + A.t('sound') + '</b><button class="btn tg" id="tg-sound" data-act="sound"></button></div></div>' +
+        '<div class="card"><div class="row"><b>' + A.t('music') + '</b><button class="btn tg" id="tg-music" data-act="music"></button></div></div>' +
+        '<div class="card"><div class="row"><b>' + A.t('fullscreen') + '</b><button class="btn tg" id="tg-full" data-act="fullscreen"></button></div></div>' +
         '<div class="card"><button class="btn danger wide" id="btn-reset" data-act="reset">' + A.t('reset') + '</button></div>' +
         '<p class="cap">' + A.t('version', A.VERSION) + '</p>';
     }
@@ -135,6 +137,8 @@
       $('lang-en').classList.toggle('active', A.lang === 'en');
       setTxt('tg-sound', A.t(st.sound ? 'on' : 'off'));
       setTxt('tg-music', A.t(st.music ? 'on' : 'off'));
+      setTxt('tg-full', A.t(st.fullscreen ? 'on' : 'off'));
+      $('tg-full').classList.toggle('active', !!st.fullscreen);
       $('tg-sound').classList.toggle('active', st.sound);
       $('tg-music').classList.toggle('active', st.music);
       setTxt('btn-reset', A.t(UI.resetArmed ? 'reset_confirm' : 'reset'));
@@ -149,6 +153,13 @@
     lang: function (l) { setLang(l); },
     sound: function () { A.state.settings.sound = !A.state.settings.sound; A.Audio.click(); },
     music: function () { A.state.settings.music = !A.state.settings.music; A.Audio.click(); },
+    fullscreen: function () {
+      const st = A.state.settings;
+      st.fullscreen = !st.fullscreen;
+      A.Audio.click();
+      if (st.fullscreen) A.Display.enter();
+      else { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* ignore */ } }
+    },
     reset: function () {
       if (!UI.resetArmed) { UI.resetArmed = true; return; }
       A.Save.reset();
@@ -173,6 +184,7 @@
     $('ver').textContent = A.t('version', A.VERSION);
     const names = { colony: 'colony', army: 'army', quests: 'quests', settings: 'settings' };
     document.querySelectorAll('[data-open]').forEach(function (b) { b.setAttribute('aria-label', A.t(names[b.dataset.open])); });
+    $('btn-gather').setAttribute('aria-label', A.t('gather_btn'));
   };
 
   UI.openSheet = function (name, keep) {
@@ -183,6 +195,7 @@
     body.innerHTML = builders[name]();
     body.scrollTop = 0;
     refreshers[name]();
+    body.querySelectorAll('canvas[data-kind]').forEach(function (cv) { A.drawAntPreview(cv, cv.dataset.kind); });
     sheet.classList.add('open');
     backdrop.classList.add('open');
     sheet.setAttribute('aria-hidden', 'false');
@@ -209,6 +222,13 @@
     setText('r-mushroom', s.res.mushroom + '/' + cap);
     setText('r-ants', A.antCount() + '/' + A.nurseryCap(s.rooms.nursery));
     setText('r-clock', A.night > 0.5 ? '🌙' : '☀️');
+  };
+
+  let gatherReady = null;
+  UI.setGatherReady = function (v) {
+    if (gatherReady === v) return;
+    gatherReady = v;
+    $('btn-gather').classList.toggle('ready', v);
   };
 
   UI.syncRally = function () {
@@ -244,6 +264,7 @@
     $('sheet-close').addEventListener('click', function () { UI.closeSheet(); A.Audio.click(); });
     backdrop.addEventListener('click', function () { UI.closeSheet(); });
 
+    document.addEventListener('keydown', function (e) { if (e.code === 'Escape' && UI.current) UI.closeSheet(); });
     body.addEventListener('click', function (e) {
       const b = e.target.closest('[data-act]');
       if (!b || b.disabled) return;

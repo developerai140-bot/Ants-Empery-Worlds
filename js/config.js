@@ -2,24 +2,28 @@ window.AWE = window.AWE || {};
 (function (A) {
   'use strict';
 
-  A.VERSION = 'Alpha 0.1';
+  A.VERSION = 'Alpha 0.2';
 
   A.C = {
-    WORLD: 2600,
-    NEST: { x: 1300, y: 1300, r: 52 },
-    SAFE_R: 190,          // пауки не заходят в эту зону вокруг гнезда
+    // Мир — неправильная «клякса»: радиус зависит от угла (см. shapeR), растянута по горизонтали
+    CENTER: { x: 2500, y: 2000 },
+    SHAPE:  { sx: 1850, sy: 1400 },
+    NEST: { x: 2440, y: 2050, r: 52 },
+    SAFE_R: 190,          // пауки не заходят в эту зону вокруг гнезда (она невидимая)
     DAY_LEN: 300,         // секунд в сутках
     MAX_LEVEL: 10,
-    NODE_TARGET: 64,      // сколько ресурсов лежит на карте
+    NODE_TARGET: 72,      // сколько ресурсов лежит на карте
+    ITEM_SCALE: 2.1,      // размер ресурсов на карте
 
     PONDS: [
-      { x: 560,  y: 700,  r: 150 },
-      { x: 2050, y: 520,  r: 120 },
-      { x: 1850, y: 2000, r: 170 },
-      { x: 620,  y: 1950, r: 110 }
+      { x: 1620, y: 1500, r: 150 },
+      { x: 3350, y: 1440, r: 120 },
+      { x: 3180, y: 2650, r: 170 },
+      { x: 1500, y: 2480, r: 110 },
+      { x: 2250, y: 1230, r: 130 }
     ],
 
-    PLAYER:  { speed: 150, hp: 60, bite: 10, biteCd: 0.45, reach: 46, gatherTime: 0.9 },
+    PLAYER:  { speed: 150, hp: 60, reach: 40, gatherTime: 1.4 },
     WORKER:  { speed: 105, hp: 12, gather: 2.5 },
     SOLDIER: { speed: 115, hpBase: 30, hpPerLv: 8, dmgBase: 6, dmgPerLv: 2, cd: 0.7, sight: 260 },
     SPIDER:  { hp: 80, speed: 62, chase: 100, aggro: 210, dmg: 10, cd: 0.85, count: 3, respawn: 45, leash: 700 },
@@ -39,6 +43,12 @@ window.AWE = window.AWE || {};
       { id: 'q7', stat: 'kills',    target: 5,   reward: { mushroom: 40 } },
       { id: 'q8', stat: 'ants',     target: 15,  reward: { leaf: 150, nut: 100, mushroom: 30 } }
     ]
+  };
+
+  // Нормированный радиус края карты в зависимости от угла (периодическая гладкая функция)
+  A.shapeR = function (t) {
+    return 1 + 0.12 * Math.sin(2 * t + 0.7) + 0.09 * Math.sin(3 * t + 2.1) +
+               0.06 * Math.sin(5 * t + 0.4) + 0.035 * Math.sin(7 * t + 1.3);
   };
 
   A.ICON = { leaf: '🍃', nut: '🌰', mushroom: '🍄' };

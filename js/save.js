@@ -1,7 +1,7 @@
 (function (A) {
   'use strict';
 
-  const KEY = 'awe_save_v1';
+  const KEY = 'awe_save_v2';
 
   function guessLang() {
     const l = (navigator.language || 'en').toLowerCase();
@@ -18,9 +18,9 @@
       time: 0,
       rally: false,
       flags: {},
-      workers: 2,
+      workers: 0,
       soldiers: 0,
-      settings: { lang: guessLang(), sound: true, music: true }
+      settings: { lang: guessLang(), sound: true, music: true, fullscreen: true }
     };
   }
 

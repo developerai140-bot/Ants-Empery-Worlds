@@ -24,6 +24,28 @@
     spawnT: 0
   };
 
+  // ---- форма мира: многоугольник по краю + габаритный прямоугольник ----
+  const S = C.SHAPE, CE = C.CENTER, TAU = Math.PI * 2;
+  W.poly = [];
+  W.bb = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+  (function () {
+    const n = 240;
+    for (let i = 0; i < n; i++) {
+      const t = i / n * TAU, r = A.shapeR(t);
+      const x = CE.x + Math.cos(t) * S.sx * r, y = CE.y + Math.sin(t) * S.sy * r;
+      W.poly.push({ x: x, y: y });
+      W.bb.x0 = Math.min(W.bb.x0, x); W.bb.x1 = Math.max(W.bb.x1, x);
+      W.bb.y0 = Math.min(W.bb.y0, y); W.bb.y1 = Math.max(W.bb.y1, y);
+    }
+    W.bb.x0 -= 40; W.bb.y0 -= 40; W.bb.x1 += 40; W.bb.y1 += 40;
+  })();
+
+  // расстояние от центра до края карты вдоль луча (dx, dy)
+  W.edge = function (dx, dy) {
+    const t = Math.atan2(dy / S.sy, dx / S.sx);
+    return Math.hypot(S.sx * Math.cos(t), S.sy * Math.sin(t)) * A.shapeR(t);
+  };
+
   function nearWater(x, y, pad) {
     for (const p of W.ponds) if (Math.hypot(x - p.x, y - p.y) < p.r + pad) return true;
     return false;
@@ -32,7 +54,8 @@
   // Препятствие ли точка (вода, камень, край карты)
   W.blocked = function (x, y, pad) {
     pad = pad || 0;
-    if (x < 14 + pad || y < 14 + pad || x > C.WORLD - 14 - pad || y > C.WORLD - 14 - pad) return true;
+    const ex = x - CE.x, ey = y - CE.y;
+    if (Math.hypot(ex, ey) > W.edge(ex, ey) - 14 - pad) return true;
     for (const p of W.ponds) if (Math.hypot(x - p.x, y - p.y) < p.r + pad) return true;
     for (const r of W.rocks) if (Math.hypot(x - r.x, y - r.y) < r.r + pad) return true;
     return false;
@@ -56,18 +79,21 @@
         e.x = r.x + dx / d * min; e.y = r.y + dy / d * min;
       }
     }
-    const m = rad + 14;
-    e.x = Math.max(m, Math.min(C.WORLD - m, e.x));
-    e.y = Math.max(m, Math.min(C.WORLD - m, e.y));
+    const ex = e.x - CE.x, ey = e.y - CE.y, ed = Math.hypot(ex, ey);
+    const lim = W.edge(ex, ey) - 14 - rad;
+    if (ed > lim) { const k = lim / ed; e.x = CE.x + ex * k; e.y = CE.y + ey * k; }
   };
 
   W.init = function () {
-    const R = mulberry(20261220);
+    const R = mulberry(20261221);
     W.rocks.length = 0; W.tufts.length = 0; W.flowers.length = 0; W.patches.length = 0; W.nodes.length = 0;
 
     // камни
-    for (let i = 0, tries = 0; i < 44 && tries < 600; tries++) {
-      const r = 12 + R() * 16, x = 100 + R() * (C.WORLD - 200), y = 100 + R() * (C.WORLD - 200);
+    const bw = W.bb.x1 - W.bb.x0, bh = W.bb.y1 - W.bb.y0;
+    const rx = function () { return W.bb.x0 + R() * bw; }, ry = function () { return W.bb.y0 + R() * bh; };
+    for (let i = 0, tries = 0; i < 56 && tries < 1500; tries++) {
+      const r = 12 + R() * 16, x = rx(), y = ry();
+      if (W.blocked(x, y, r + 30)) continue;
       if (Math.hypot(x - N.x, y - N.y) < 280) continue;
       if (nearWater(x, y, r + 24)) continue;
       let ok = true;
@@ -77,19 +103,19 @@
       i++;
     }
     // земляные пятна, трава, цветы
-    for (let i = 0; i < 70; i++) {
-      const x = R() * C.WORLD, y = R() * C.WORLD;
-      if (nearWater(x, y, 20)) continue;
+    for (let i = 0; i < 110; i++) {
+      const x = rx(), y = ry();
+      if (W.blocked(x, y, 0) || nearWater(x, y, 20)) continue;
       W.patches.push({ x: x, y: y, rx: 30 + R() * 70, ry: 20 + R() * 50, a: R() * 3.14 });
     }
-    for (let i = 0; i < 1100; i++) {
-      const x = R() * C.WORLD, y = R() * C.WORLD;
-      if (nearWater(x, y, 10)) continue;
+    for (let i = 0; i < 1700; i++) {
+      const x = rx(), y = ry();
+      if (W.blocked(x, y, -6) || nearWater(x, y, 10)) continue;
       W.tufts.push({ x: x, y: y, s: 0.7 + R() * 0.9, a: R() * 6.28 });
     }
-    for (let i = 0; i < 170; i++) {
-      const x = R() * C.WORLD, y = R() * C.WORLD;
-      if (nearWater(x, y, 10) || Math.hypot(x - N.x, y - N.y) < 80) continue;
+    for (let i = 0; i < 260; i++) {
+      const x = rx(), y = ry();
+      if (W.blocked(x, y, 0) || nearWater(x, y, 10) || Math.hypot(x - N.x, y - N.y) < 80) continue;
       const cols = ['#f4e36b', '#f3f0e6', '#e98aa3', '#b99af0'];
       W.flowers.push({ x: x, y: y, c: cols[Math.floor(R() * cols.length)] });
     }
@@ -100,9 +126,9 @@
 
   // Ресурсы появляются недалеко от гнезда, но не вплотную
   W.randPoint = function () {
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 80; i++) {
       const a = Math.random() * 6.2832;
-      const r = 210 + Math.pow(Math.random(), 1.3) * 1050;
+      const r = 230 + Math.pow(Math.random(), 1.3) * 1300;
       const x = N.x + Math.cos(a) * r, y = N.y + Math.sin(a) * r;
       if (W.blocked(x, y, 30)) continue;
       return { x: x, y: y };

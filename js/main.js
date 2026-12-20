@@ -8,13 +8,14 @@
 
   function startGame() {
     if (A.started) return;
+    if (A.state.settings.fullscreen) A.Display.enter();   // полный экран и горизонталь — по нажатию «Играть»
     A.Audio.init();
     A.started = true;
     A.running = true;
     $('title').classList.add('gone');
     $('hud').classList.remove('hidden');
     A.resize();
-    A.updateCamera(0, true);
+    A.updateCamera();
     A.UI.syncRally();
     A.UI.updateHud();
     if (!A.state.flags.h1) { A.state.flags.h1 = true; A.UI.hint(A.t('hint1'), 11000); }
@@ -25,7 +26,8 @@
     A.updateDayNight();
     A.Input.poll();
     E.update(dt);
-    A.updateCamera(dt);
+    A.updateCamera();
+    A.UI.setGatherReady(!!E.player.near);
 
     uiTimer -= dt;
     if (uiTimer <= 0) {
@@ -37,10 +39,16 @@
     if (saveTimer <= 0) { saveTimer = 8; A.Save.save(); }
   }
 
+  // Время кадра сглаживаем: редкие «скачки» частоты кадров больше не дёргают движение
+  let dtS = 1 / 60;
   function frame(ts) {
-    const dt = Math.min(0.05, (ts - last) / 1000 || 0);
+    let raw = (ts - last) / 1000;
     last = ts;
-    clock += dt;
+    if (!(raw > 0) || raw > 0.25) raw = 1 / 60;          // первый кадр или возврат из фона
+    raw = Math.min(raw, 0.1);
+    dtS += (raw - dtS) * 0.2;
+    const dt = Math.max(0.004, Math.min(0.05, dtS));
+    clock += raw;
     if (A.running) update(dt);
     A.render(clock);
     requestAnimationFrame(frame);
@@ -67,10 +75,8 @@
     A.UI.applyLang();
     A.resize();
     A.updateDayNight();
-    A.updateCamera(0, true);
+    A.updateCamera();
 
-    window.addEventListener('resize', function () { A.resize(); });
-    window.addEventListener('orientationchange', function () { setTimeout(A.resize, 200); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) A.Save.save(); });
     window.addEventListener('pagehide', function () { A.Save.save(); });
 
