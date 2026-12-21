@@ -63,7 +63,7 @@ html, body {
 #mini {
   position: absolute; right: calc(8px + var(--sar)); top: calc(8px + var(--sat));
   width: 120px; height: 90px; border-radius: 12px; border: 2px solid rgba(242, 180, 65, .55);
-  background: rgba(20, 15, 8, .55); pointer-events: none;
+  background: rgba(20, 15, 8, .55); pointer-events: auto; cursor: pointer; overflow: hidden;
 }
 
 #toasts {
@@ -220,3 +220,35 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   #sheet, #backdrop, #title, .toast, #btn-gather { transition: none; animation: none; }
 }
+
+/* ---------- полная карта ---------- */
+#bigmap {
+  position: absolute; inset: 0; z-index: 30; display: grid; place-items: center;
+  background: rgba(10, 8, 4, .9);
+}
+.bm-box { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+#bigmap-cv { border-radius: 14px; border: 3px solid rgba(242, 180, 65, .7); box-shadow: 0 6px 30px rgba(0, 0, 0, .6); display: block; }
+#bigmap-close { position: absolute; right: -8px; top: -8px; width: 36px; height: 36px; font-size: 15px; }
+.bm-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+.bm-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; border: 1px solid rgba(0, 0, 0, .6); vertical-align: -1px; }
+
+/* ---------- бестиарий: плитки и карточка ---------- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tile {
+  background: var(--soil-2); border: 1.5px solid rgba(242, 180, 65, .25); border-radius: 14px; padding: 8px;
+  color: var(--text); cursor: pointer; display: flex; flex-direction: column; gap: 6px; align-items: center; font: inherit;
+}
+.tile:active { transform: scale(.97); background: var(--soil-3); }
+.tile canvas { width: 100%; height: auto; aspect-ratio: 240 / 144; border-radius: 10px; background: radial-gradient(ellipse at 50% 50%, #5d8c3a, #3f6428); }
+.tile span { font-size: 13.5px; font-weight: 650; text-align: center; }
+.ant-prev.big { display: block; width: min(100%, 300px); height: auto; aspect-ratio: 240 / 144; margin: 0 auto; }
+.back { margin-bottom: 10px; }
+
+/* ---------- распределение рабочих ---------- */
+.alrow { padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .06); }
+.alrow:first-of-type { border-top: 0; }
+.al-name { font-size: 14.5px; font-weight: 650; }
+.al-name small { display: block; font-weight: 400; font-size: 12px; color: var(--no); min-height: 14px; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper b { min-width: 26px; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+.btn.sm { min-height: 38px; min-width: 42px; padding: 6px 12px; font-size: 18px; line-height: 1; }

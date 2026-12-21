@@ -1,4 +1,4 @@
-ANTS WORLD EMPERY  (Alpha 0.3)
+ANTS WORLD EMPERY  (Alpha 0.4)
 2D top-down ant colony game for phones. Runs in any modern browser.
 
 HOW TO RUN
@@ -14,26 +14,31 @@ CONTROLS
   (on a computer: hold Space or E). One hold = 1 unit.
 - Flag: soldiers follow you / guard the nest. On a computer: R.
 - Menu buttons (top-left): Colony, Army, Bestiary, Quests, Settings.
+- Minimap (top-right) shows the area around you. Tap it to open the full map (on a computer: M).
 - The player cannot attack. Run to the nest or call soldiers when a spider chases you.
 
 GAMEPLAY
-- You start with no workers and no resources.
-- Only 4 resources exist at once: 2 leaves, 1 acorn, 1 mushroom. One resource can be gathered 300-1000 times,
-  then it is used up and a new one grows somewhere near the nest.
-- Leaves have shapes and chances: pine needle (50%, 300-450 times), birch (35%, 450-700), maple (15%, 700-1000).
-- A worker costs 1 mushroom. Workers carry food by themselves, soldiers fight spiders.
+- Everything starts from zero (Alpha 0.4 reset all old progress). No workers, no resources, no storage chambers.
+- Storage chambers (Colony menu): one per resource, levels 1-10, each level costs resources and build time.
+  Build time is real time and keeps running while the game is closed.
+  Start: build the Mushroom chamber (free, 1 second), gather a mushroom, then build the others.
+- To store loot walk onto the dark hole in the middle of the nest: you enter the anthill. Carry the loot to the chamber of
+  its resource. Walk to the bright circle at the top to leave. Only built chambers exist inside.
+- Only 4 resources exist at once: 2 leaves, 1 acorn, 1 mushroom, each can be gathered 300-1000 times.
+- Army menu -> Worker assignment: send workers to a chosen resource. Free workers pick the nearest one.
+  A worker costs 1 mushroom. Workers only gather a resource whose storage chamber is built and not full.
 - Only one creature (spider) can be on the map; a new one appears no more often than once per 5 minutes.
-- The island is surrounded by water. Small ponds have different shapes.
-- Bestiary has two groups: Plants and Creatures.
-- Progress is saved automatically (every few seconds, on every important action and when you leave).
-  Settings -> Saving: save now, show/copy a save code, load from a code (moves progress between devices).
+- Bestiary: Plants / Creatures. Tap a picture to read the full description.
+- Progress is saved automatically. Settings -> Saving: save now, show/copy a save code, load from a code.
 
-WHAT'S NEW IN ALPHA 0.3
-- Resource limits, 300-1000 gathers per resource, three leaf shapes, no circles around player/resources.
-- Water around the island, irregular ponds, a bit bigger map.
-- Bestiary menu (Plants / Creatures). Player is worker-sized. Player and worker 10% slower.
-- One creature per 5 minutes. Worker costs 1 mushroom. Smaller resource panel. Smaller ant abdomens.
-- Gather button only on touching a resource. Full progress saving (world, resources, player, spider timer) with backup and export code.
+WHAT'S NEW IN ALPHA 0.4
+- Resources are 3x bigger. Rocks are irregular and more realistic.
+- Bestiary: only leaves and the spider, images are clickable and open full info.
+- Worker assignment per resource.
+- Three storage chambers with levels, costs and build times.
+- You can enter the anthill and walk through its tunnels and chambers.
+- Minimap shows a small area; tap it for the full map.
+- All progress was reset by this update (old saves are ignored; only language/sound settings were kept).
 
 FILES
 index.html        page
@@ -48,6 +53,7 @@ js/input.js       joystick and buttons
 js/world.js       map shape, obstacles, resources
 js/game.js        rules (upgrades, orders, quests)
 js/entities.js    player, ants, spiders, AI
+js/inside.js      the anthill interior (tunnels, chambers)
 js/render.js      drawing and ant models
 js/ui.js          menus
 js/main.js        start-up and main loop

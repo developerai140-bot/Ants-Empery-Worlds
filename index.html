@@ -31,7 +31,7 @@
     <button class="round" data-open="settings" aria-label="Settings">⚙️</button>
   </div>
 
-  <canvas id="mini"></canvas>
+  <canvas id="mini" aria-label="Map"></canvas>
 
   <div id="toasts"></div>
   <div id="hint"></div>
@@ -50,6 +50,14 @@
 <div id="sheet" aria-hidden="true">
   <div id="sheet-head"><h2 id="sheet-title"></h2><button id="sheet-close" aria-label="Close">✕</button></div>
   <div id="sheet-body"></div>
+</div>
+
+<div id="bigmap" class="hidden">
+  <div class="bm-box">
+    <canvas id="bigmap-cv"></canvas>
+    <button id="bigmap-close" class="round" aria-label="Close">✕</button>
+    <div class="bm-legend" id="bm-legend"></div>
+  </div>
 </div>
 
 <div id="title">
@@ -73,6 +81,7 @@
 <script src="js/game.js"></script>
 <script src="js/entities.js"></script>
 <script src="js/render.js"></script>
+<script src="js/inside.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

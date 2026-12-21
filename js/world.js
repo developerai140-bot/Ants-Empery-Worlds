@@ -110,20 +110,42 @@
     if (ed > lim) { const k = lim / ed; e.x = CE.x + ex * k; e.y = CE.y + ey * k; }
   };
 
+  // Камень: неправильный многоугольник (вытянутый, со сколами), с гранями и пятнами для рисунка
+  function makeRock(R, x, y, r) {
+    const n = 9 + Math.floor(R() * 4), stretch = 0.72 + R() * 0.5, rot = R() * Math.PI, pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i + (R() - 0.5) * 0.7) / n * TAU;
+      const rr = r * (0.72 + R() * 0.42) * (i % 3 === 0 ? 0.88 : 1);
+      let px = Math.cos(a) * rr * (1 + (stretch - 1) * 0.6), py = Math.sin(a) * rr * (1 / stretch) * 0.85;
+      const c = Math.cos(rot), s = Math.sin(rot);
+      pts.push({ x: px * c - py * s, y: px * s + py * c });
+    }
+    const facets = [], spots = [];
+    for (let i = 0; i < 4; i++) {
+      const a = pts[Math.floor(R() * n)], b = pts[Math.floor(R() * n)];
+      facets.push([a.x * 0.95, a.y * 0.95, b.x * 0.3 - r * 0.1, b.y * 0.3 - r * 0.12]);
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = R() * TAU, d = Math.sqrt(R()) * r * 0.6;
+      spots.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: 0.8 + R() * 2.2, moss: R() < 0.35 });
+    }
+    return { x: x, y: y, r: r * 0.92, pts: pts, facets: facets, spots: spots, tone: Math.floor(R() * 3) };
+  }
+
   W.init = function (saved) {
     const R = mulberry(20261222);
     W.rocks.length = 0; W.tufts.length = 0; W.flowers.length = 0; W.patches.length = 0; W.nodes.length = 0;
 
     const bw = W.bb.x1 - W.bb.x0, bh = W.bb.y1 - W.bb.y0;
     const rx = function () { return W.bb.x0 + R() * bw; }, ry = function () { return W.bb.y0 + R() * bh; };
-    for (let i = 0, tries = 0; i < 64 && tries < 2000; tries++) {
-      const r = 12 + R() * 16, x = rx(), y = ry();
+    for (let i = 0, tries = 0; i < 60 && tries < 2500; tries++) {
+      const r = 18 + R() * 24, x = rx(), y = ry();
       if (W.blocked(x, y, r + 30)) continue;
-      if (Math.hypot(x - N.x, y - N.y) < 280) continue;
+      if (Math.hypot(x - N.x, y - N.y) < 300) continue;
       let ok = true;
-      for (const o of W.rocks) if (Math.hypot(x - o.x, y - o.y) < o.r + r + 20) { ok = false; break; }
+      for (const o of W.rocks) if (Math.hypot(x - o.x, y - o.y) < o.r + r + 30) { ok = false; break; }
       if (!ok) continue;
-      W.rocks.push({ x: x, y: y, r: r, s: R() * 6 });
+      W.rocks.push(makeRock(R, x, y, r));
       i++;
     }
     for (let i = 0; i < 130; i++) {
@@ -163,7 +185,7 @@
       const x = N.x + Math.cos(a) * r, y = N.y + Math.sin(a) * r;
       if (W.blocked(x, y, 40)) continue;
       let ok = true;
-      for (const n of W.nodes) if (Math.hypot(n.x - x, n.y - y) < 260) { ok = false; break; }
+      for (const n of W.nodes) if (Math.hypot(n.x - x, n.y - y) < 420) { ok = false; break; }
       if (ok) return { x: x, y: y };
     }
     return null;

@@ -1,7 +1,8 @@
 (function (A) {
   'use strict';
 
-  const KEY = 'awe_save_v2', BAK = 'awe_save_v2_bak', PREFIX = 'AWE1.';
+  const KEY = 'awe_save_v4', BAK = 'awe_save_v4_bak', PREFIX = 'AWE1.';
+  const OLD_KEYS = ['awe_save_v2', 'awe_save_v2_bak'];   // сохранения до Alpha 0.4: прогресс обнуляется
 
   function guessLang() {
     const l = (navigator.language || 'en').toLowerCase();
@@ -10,9 +11,11 @@
 
   function defaults() {
     return {
-      v: 3,
+      v: 4,
       res: { leaf: 0, nut: 0, mushroom: 0 },
-      rooms: { storage: 1, nursery: 1, barracks: 1 },
+      rooms: { leaf: 0, mushroom: 0, nut: 0, nursery: 1, barracks: 1 },
+      build: { leaf: null, mushroom: null, nut: null },   // идёт строительство: { to, end, total }
+      alloc: { leaf: 0, mushroom: 0, nut: 0 },            // сколько рабочих отправлено на каждый ресурс
       queue: [],
       stats: { leaf: 0, nut: 0, mushroom: 0, kills: 0, deaths: 0 },
       claimed: {},
@@ -49,7 +52,13 @@
 
   function clean(d) {
     if (!Array.isArray(d.queue)) d.queue = [];
-    ['leaf', 'nut', 'mushroom'].forEach(function (k) { d.res[k] = Math.max(0, d.res[k] | 0); });
+    ['leaf', 'nut', 'mushroom'].forEach(function (k) {
+      d.res[k] = Math.max(0, d.res[k] | 0);
+      d.rooms[k] = Math.max(0, Math.min(10, d.rooms[k] | 0));
+      d.alloc[k] = Math.max(0, d.alloc[k] | 0);
+      const b = d.build[k];
+      if (b && !(b.to > 0 && b.end > 0 && b.total > 0)) d.build[k] = null;
+    });
     if (!(d.spiderT >= 0)) d.spiderT = 300;
     return d;
   }
@@ -61,8 +70,14 @@
 
     load: function () {
       const d = defaults();
+      // Обновление 0.4 обнуляет весь прогресс. От старого сохранения оставляем только настройки (язык, звук).
+      OLD_KEYS.forEach(function (k) {
+        const old = read(k);
+        if (old && isObj(old.settings)) merge(d.settings, old.settings);
+        try { localStorage.removeItem(k); } catch (e) { /* ignore */ }
+      });
       const saved = read(KEY) || read(BAK);       // если основная запись повреждена — берём копию
-      if (saved) merge(d, saved);
+      if (saved && saved.v >= 4) merge(d, saved);
       return clean(d);
     },
 
@@ -74,7 +89,8 @@
       for (const a of A.Ent.ants) { if (a.kind === 'soldier') so++; else w++; }
       s.workers = w; s.soldiers = so;
       const P = A.Ent.player;
-      s.player = { x: Math.round(P.x), y: Math.round(P.y), hp: Math.round(P.hp), carry: P.carry, carrySub: P.carrySub };
+      const N = A.C.NEST, ins = A.inside;     // внутри муравейника сохраняем положение у входа
+      s.player = { x: Math.round(ins ? N.x + 70 : P.x), y: Math.round(ins ? N.y : P.y), hp: Math.round(P.hp), carry: P.carry, carrySub: P.carrySub };
       s.nodes = A.World.nodes.map(function (n) {
         return { type: n.type, sub: n.sub, x: Math.round(n.x), y: Math.round(n.y), amount: n.amount, max: n.max };
       });
@@ -113,7 +129,7 @@
         let t = String(text || '').trim();
         if (t.indexOf(PREFIX) === 0) t = t.slice(PREFIX.length);
         const obj = JSON.parse(decodeURIComponent(escape(atob(t))));
-        if (!isObj(obj) || !isObj(obj.res) || !isObj(obj.rooms)) return false;
+        if (!isObj(obj) || !isObj(obj.res) || !isObj(obj.rooms) || !(obj.v >= 4)) return false;
         const d = clean(merge(defaults(), obj));
         const json = JSON.stringify(d);
         localStorage.setItem(KEY, json);

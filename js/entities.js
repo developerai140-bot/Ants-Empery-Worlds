@@ -14,9 +14,9 @@
   }
 
   // Всплывающие надписи
-  A.fx = function (x, y, text, col) {
+  A.fx = function (x, y, text, col, inn) {
     if (E.fx.length > 40) E.fx.shift();
-    E.fx.push({ x: x, y: y, text: text, col: col || '#fff', t: 0, life: 1.1 });
+    E.fx.push({ x: x, y: y, text: text, col: col || '#fff', t: 0, life: 1.1, inn: !!inn });   // inn — надпись внутри муравейника
   };
 
   // Движение к точке с обходом воды и камней. Возвращает расстояние до цели
@@ -49,6 +49,7 @@
 
   function hurtPlayer(dmg) {
     const P = E.player;
+    if (A.inside) return;                                 // в муравейнике безопасно
     P.hp -= dmg; P.flash = 0.2; P.regen = 4;
     A.Audio.hurt(); A.Audio.vibrate(40);
     if (P.hp <= 0) killPlayer();
@@ -106,10 +107,16 @@
       }
     } else { P.gnode = null; P.gather = 0; }
 
-    // сдача в гнездо
-    if (P.carry && dist(P, N) < N.r + 12) {
-      if (A.deliver(P.carry, 'player', P.x, P.y)) { P.carry = null; P.carrySub = null; }
-    }
+    // вход в муравейник: нужно дойти до тёмной норы в центре гнезда
+    A.Inside.cd = Math.max(0, A.Inside.cd - dt);
+    if (A.Inside.cd <= 0 && dist(P, N) < 20) A.Inside.enter();
+  };
+
+  // игрок внутри: здоровье и вспышка продолжают восстанавливаться
+  E.tickPlayerInside = function (dt) {
+    const P = E.player;
+    P.flash = Math.max(0, P.flash - dt);
+    if (P.hp < P.maxhp) P.hp = Math.min(P.maxhp, P.hp + 12 * dt);
   };
 
   // ---------------- Муравьи ----------------
@@ -119,7 +126,7 @@
       kind: kind, x: x, y: y, ang: Math.random() * 6.28, anim: Math.random() * 6,
       hp: hp, maxhp: hp, sgn: Math.random() < 0.5 ? -1 : 1,
       state: 'seek', node: null, timer: 0, carry: null, carrySub: null, cd: 0, flash: 0,
-      wx: x, wy: y, wt: 0, idx: 0
+      wx: x, wy: y, wt: 0, idx: 0, job: null
     };
   };
 
@@ -151,18 +158,35 @@
     return best;
   }
 
+  // Рабочий с заданием собирает только свой ресурс, свободный — любой ближайший. Нужна камера с местом.
   function findNode(a) {
     let best = null, bd = 1e9;
     for (const n of W.nodes) {
-      if (Math.hypot(n.x - N.x, n.y - N.y) > 1150) continue;
+      if (a.job && n.type !== a.job) continue;
+      if (!A.storeFree(n.type)) continue;
+      if (Math.hypot(n.x - N.x, n.y - N.y) > 1300) continue;
       let danger = false;
-      for (const s of E.spiders) if (Math.hypot(n.x - s.x, n.y - s.y) < 230) { danger = true; break; }
+      for (const s of E.spiders) if (Math.hypot(n.x - s.x, n.y - s.y) < 260) { danger = true; break; }
       if (danger) continue;
       const d = Math.hypot(n.x - a.x, n.y - a.y);
       if (d < bd) { bd = d; best = n; }
     }
     return best;
   }
+
+  // Раздаём рабочим задания по числам из меню «Армия»
+  E.assignJobs = function () {
+    const al = A.state.alloc, ws = E.ants.filter(function (a) { return a.kind === 'worker'; });
+    let i = 0;
+    ['leaf', 'mushroom', 'nut'].forEach(function (t) {
+      const n = Math.min(al[t], ws.length - i);
+      for (let k = 0; k < n; k++, i++) {
+        const w = ws[i];
+        if (w.job !== t) { w.job = t; if (w.node && w.node.type !== t) { releaseNode(w); if (w.state === 'go' || w.state === 'gather') w.state = 'seek'; } }
+      }
+    });
+    for (; i < ws.length; i++) ws[i].job = null;
+  };
 
   function idleWander(a, dt, spd, rmin, rmax) {
     a.wt -= dt;
@@ -197,7 +221,7 @@
 
       case 'go':
         if (!a.node || a.node.removed) { a.node = null; a.state = 'seek'; break; }
-        if (steer(a, a.node.x, a.node.y, spd, dt, 5) < 12) { a.state = 'gather'; a.timer = C.WORKER.gather; }
+        if (steer(a, a.node.x, a.node.y, spd, dt, 5) < Math.max(14, a.node.hr * 0.6)) { a.state = 'gather'; a.timer = C.WORKER.gather; }
         break;
 
       case 'gather':
@@ -306,9 +330,9 @@
       if (i >= 0) E.spiders.splice(i, 1);
       A.state.stats.kills++;
       const got = A.addRes('mushroom', C.SPIDER.reward);
-      A.fx(s.x, s.y - 10, '+' + got + ' ' + A.ICON.mushroom, '#fff3b0');
+      if (got) A.fx(s.x, s.y - 10, '+' + got + ' ' + A.ICON.mushroom, '#fff3b0');
       A.Audio.win();
-      A.UI.toast(A.t('toast_spider', got));
+      A.UI.toast(got ? A.t('toast_spider', got) : A.t('toast_spider0'));
       A.Save.mark();
     }
   }
@@ -375,10 +399,13 @@
   }
 
   // ---------------- Общее обновление ----------------
+  let jobT = 0;
   E.update = function (dt) {
     const s = A.state;
 
-    E.updatePlayer(dt);
+    if (A.inside) { A.Inside.update(dt); E.tickPlayerInside(dt); } else E.updatePlayer(dt);
+    jobT -= dt;
+    if (jobT <= 0) { jobT = 0.5; E.assignJobs(); }
 
     let si = 0;
     for (const a of E.ants) if (a.kind === 'soldier') a.idx = si++;

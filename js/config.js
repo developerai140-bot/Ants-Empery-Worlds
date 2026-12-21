@@ -1,8 +1,9 @@
 window.AWE = window.AWE || {};
 (function (A) {
   'use strict';
+  var C_CAP;
 
-  A.VERSION = 'Alpha 0.3';
+  A.VERSION = 'Alpha 0.4';
 
   A.C = {
     // Мир — остров неправильной формы посреди воды: радиус зависит от угла (см. shapeR)
@@ -12,7 +13,7 @@ window.AWE = window.AWE || {};
     SAFE_R: 190,          // пауки не заходят в эту зону вокруг гнезда (она невидимая)
     DAY_LEN: 300,         // секунд в сутках
     MAX_LEVEL: 10,
-    ITEM_SCALE: 2.1,      // размер ресурсов на карте
+    ITEM_SCALE: 6.3,      // размер ресурсов на карте (в 3 раза крупнее, чем в 0.3)
 
     // Малые водоёмы разной формы: смещение от центра карты, полуоси, поворот, зерно формы
     PONDS_REL: [
@@ -29,7 +30,7 @@ window.AWE = window.AWE || {};
 
     // Сколько ресурсов лежит на карте одновременно (всего 4) и где они появляются
     LIMITS: { leaf: 2, nut: 1, mushroom: 1 },
-    NODE_RING: { min: 380, max: 950 },
+    NODE_RING: { min: 480, max: 1100 },
     NODE_RESPAWN: 8,                       // секунд до появления нового ресурса
     // Сколько раз можно добыть один ресурс до исчерпания
     AMOUNT: { nut: [300, 1000], mushroom: [300, 1000] },
@@ -40,13 +41,22 @@ window.AWE = window.AWE || {};
       { id: 'maple', chance: 0.15, min: 700, max: 1000 }
     ],
     // Радиус хитбокса ресурса (кнопка «Собирать» появляется, когда игрок его касается)
-    HIT_R: { pine: 18, birch: 17, maple: 19, nut: 17, mushroom: 19 },
+    HIT_R: { pine: 54, birch: 51, maple: 57, nut: 51, mushroom: 57 },
 
     PLAYER:  { speed: 135, hp: 60, gatherTime: 1.4, radius: 7 },
     WORKER:  { speed: 94.5, hp: 12, gather: 2.5 },
     SOLDIER: { speed: 115, hpBase: 30, hpPerLv: 8, dmgBase: 6, dmgPerLv: 2, cd: 0.7, sight: 260 },
     // Существо (паук): на карте не больше одного, новое появляется не чаще раза в 5 минут
     SPIDER:  { hp: 80, speed: 62, chase: 100, aggro: 210, dmg: 10, cd: 0.85, interval: 300, leash: 700, reward: 3 },
+
+    // Камеры хранения: вместимость по уровням (0 — не построена)
+    CAP: [0, 25, 50, 100, 200, 500, 1000, 2000, 3000, 4000, 5000],
+    // Стоимость и время строительства уровней 1..10
+    STORE: {
+      leaf:     { res: ['mushroom'],         cost: [10, 25, 50, 100, 200, 500, 1000, 2000, 3000, 4000], time: [10, 30, 60, 150, 300, 600, 1200, 1800, 2400, 3000] },
+      mushroom: { res: ['leaf'],             cost: [0, 10, 25, 50, 100, 200, 500, 1000, 2000, 3000],    time: [1, 10, 30, 60, 150, 300, 600, 1200, 1800, 2400] },
+      nut:      { res: ['leaf', 'mushroom'], cost: [5, 15, 25, 50, 100, 250, 500, 1000, 2500, 5000],    time: [30, 60, 150, 300, 600, 1200, 1800, 2400, 3000, 3600] }
+    },
 
     ANT: {
       worker:  { cost: { mushroom: 1 },            time: 4 },
@@ -72,15 +82,23 @@ window.AWE = window.AWE || {};
   };
 
   A.ICON = { leaf: '🍃', nut: '🌰', mushroom: '🍄' };
+  C_CAP = A.C.CAP;
 
   // ----- формулы комнат -----
-  A.storageCap = function (lv) { return 60 * lv; };
+  A.STORES = ['leaf', 'mushroom', 'nut'];
+  A.storeCap = function (type, lv) { return C_CAP[lv === undefined ? A.state.rooms[type] : lv] || 0; };
+  // стоимость и время постройки уровня lv (1..10) камеры хранения
+  A.storeCost = function (type, lv) {
+    const d = A.C.STORE[type], out = {}, n = d.cost[lv - 1];
+    if (n > 0) d.res.forEach(function (r) { out[r] = n; });
+    return out;
+  };
+  A.storeTime = function (type, lv) { return A.C.STORE[type].time[lv - 1]; };
   A.nurseryCap = function (lv) { return 5 + 3 * (lv - 1); };
   A.soldierDmg = function (lv) { return A.C.SOLDIER.dmgBase + A.C.SOLDIER.dmgPerLv * (lv - 1); };
   A.soldierHp  = function (lv) { return A.C.SOLDIER.hpBase + A.C.SOLDIER.hpPerLv * (lv - 1); };
 
   A.roomCost = function (room, lv) {
-    if (room === 'storage')  return { leaf: 30 * lv, nut: 20 * lv };
     if (room === 'nursery')  return { nut: 25 * lv, mushroom: 6 * lv };
     return { leaf: 20 * lv, mushroom: 8 * lv }; // barracks
   };

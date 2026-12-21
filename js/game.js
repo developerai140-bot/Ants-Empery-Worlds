@@ -26,30 +26,74 @@
     for (const k in cost) A.state.res[k] -= cost[k];
   };
 
-  // Добавляет ресурс с учётом вместимости склада. Возвращает сколько реально добавлено
+  // Добавляет ресурс с учётом вместимости его камеры хранения. Возвращает сколько реально добавлено
   A.addRes = function (type, n) {
-    const cap = A.storageCap(A.state.rooms.storage);
+    const cap = A.storeCap(type);
     const add = Math.max(0, Math.min(n, cap - A.state.res[type]));
     A.state.res[type] += add;
     return add;
   };
 
-  // Доставка одного ресурса в гнездо
-  A.deliver = function (type, who, x, y) {
+  // Есть ли у ресурса построенная камера, где ещё есть место
+  A.storeFree = function (type) {
+    const cap = A.storeCap(type);
+    return cap > 0 && A.state.res[type] < cap;
+  };
+
+  // Доставка одного ресурса в камеру хранения (inn — игрок внутри муравейника)
+  A.deliver = function (type, who, x, y, inn) {
     const add = A.addRes(type, 1);
     if (!add) {
-      A.fx(x, y - 10, '✕', '#ff8a70');
-      if (who === 'player') A.UI.toast(A.t('toast_storage'));
+      A.fx(x, y - 10, '✕', '#ff8a70', inn);
+      if (who === 'player') A.UI.toast(A.storeCap(type) ? A.t('toast_storage') : A.t('toast_nostore', A.t('res_' + type)));
       return false;
     }
     A.state.stats[type]++;
     A.Save.mark();
-    A.fx(x, y - 10, '+1 ' + A.ICON[type], '#fff3b0');
+    A.fx(x, y - 10, '+1 ' + A.ICON[type], '#fff3b0', inn);
     if (who === 'player') A.Audio.deliver();
-    if (!A.state.flags.h2) { A.state.flags.h2 = true; A.UI.hint(A.t('hint2'), 9000); }
+    if (!A.state.flags.h2) { A.state.flags.h2 = true; A.UI.hint(A.t('hint2'), 10000); }
     return true;
   };
 
+  // ---- строительство камер хранения (время идёт по часам, поэтому продолжается и пока игра закрыта) ----
+  A.startBuild = function (type) {
+    const s = A.state, lv = s.rooms[type];
+    if (s.build[type] || lv >= C.MAX_LEVEL) return false;
+    const to = lv + 1, cost = A.storeCost(type, to);
+    if (!A.canAfford(cost)) { A.UI.toast(A.t('toast_nores')); return false; }
+    A.pay(cost);
+    const sec = A.storeTime(type, to);
+    s.build[type] = { to: to, end: Date.now() + sec * 1000, total: sec };
+    A.Audio.click();
+    A.Save.mark();
+    return true;
+  };
+
+  A.updateBuilds = function () {
+    const s = A.state, now = Date.now();
+    A.STORES.forEach(function (t) {
+      const b = s.build[t];
+      if (!b || now < b.end) return;
+      s.rooms[t] = b.to;
+      s.build[t] = null;
+      A.Audio.up();
+      A.Save.mark();
+      A.UI.toast(A.t('toast_built', A.t('room_' + t), b.to));
+      if (!s.flags.h4) { s.flags.h4 = true; A.UI.hint(A.t('hint4'), 12000); }
+    });
+  };
+
+  A.fmtTime = function (sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60, out = [];
+    if (h) out.push(h + ' ' + A.t('u_h'));
+    if (m) out.push(m + ' ' + A.t('u_m'));
+    if (x && !h) out.push(x + ' ' + A.t('u_s'));
+    return out.join(' ') || ('0 ' + A.t('u_s'));
+  };
+
+  // Прокачка детской и казармы — мгновенная, за ресурсы
   A.upgradeRoom = function (room) {
     const s = A.state, lv = s.rooms[room];
     if (lv >= C.MAX_LEVEL) return false;
@@ -88,6 +132,7 @@
   A.claimQuest = function (id) {
     const q = C.QUESTS.find(function (x) { return x.id === id; });
     if (!q || A.state.claimed[id] || A.questProgress(q) < q.target) return false;
+    for (const k in q.reward) if (!A.storeCap(k)) { A.UI.toast(A.t('toast_nostore', A.t('res_' + k))); return false; }
     A.state.claimed[id] = true;
     for (const k in q.reward) A.addRes(k, q.reward[k]);
     A.Audio.win();

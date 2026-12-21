@@ -26,7 +26,9 @@
     A.state.time += dt;
     A.updateDayNight();
     A.Input.poll();
+    A.updateBuilds();
     E.update(dt);
+    A.fade = Math.max(0, A.fade - dt);
     A.updateCamera();
     A.UI.setGatherReady(!!E.player.near);
 
@@ -105,7 +107,7 @@
 
   // Для отладки из консоли: AWE.debug.give(100)
   A.debug = {
-    give: function (n) { for (const k in A.state.res) A.state.res[k] = Math.min(A.storageCap(A.state.rooms.storage), A.state.res[k] + n); }
+    give: function (n) { for (const k in A.state.res) A.state.res[k] = Math.min(A.storeCap(k), A.state.res[k] + n); }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

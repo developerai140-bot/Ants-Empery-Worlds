@@ -11,7 +11,7 @@
 
   const cam = A.cam = { x: N.x, y: N.y, z: 1, w: 800, h: 360, dpr: 1, vw: 800, vh: 360 };
   let groundPat = null, shapePath = null;
-  let miniFrame = 0, miniK = 1;
+  let miniFrame = 0;
 
   function makeGround() {
     const c = document.createElement('canvas');
@@ -49,15 +49,14 @@
     cam.dpr = dpr; cam.w = w; cam.h = h;
     cam.z = Math.max(0.9, Math.min(2.6, Math.min(w, h) / 340));
     cam.vw = w / cam.z; cam.vh = h / cam.z;
-    const bb = W.bb, mw = w < 560 ? 96 : 120, mh = Math.round(mw * (bb.y1 - bb.y0) / (bb.x1 - bb.x0));
+    const mw = w < 560 ? 104 : 124, mh = Math.round(mw * 0.75);
     mini.width = Math.round(mw * dpr); mini.height = Math.round(mh * dpr);
     mini.style.width = mw + 'px'; mini.style.height = mh + 'px';
-    miniK = mini.width / (bb.x1 - bb.x0);
   };
 
   // Камера жёстко следует за игроком: никакого сглаживания — значит, нет и «подёргиваний»
   A.updateCamera = function () {
-    const P = E.player;
+    const P = A.inside ? E.inner : E.player;
     cam.x = P.x; cam.y = P.y;
   };
 
@@ -494,16 +493,35 @@
       g.fillStyle = '#d99a1f';
       g.beginPath(); g.arc(f.x, f.y, 1, 0, TAU); g.fill();
     }
+    drawRocks();
+  }
+
+  // Камни: неправильные многоугольники с освещённой гранью, сколами и пятнами мха
+  const ROCK_TONES = [['#7e7c75', '#9a988e'], ['#74726c', '#8f8d85'], ['#85817a', '#a29f95']];
+  function drawRocks() {
     for (const r of W.rocks) {
-      if (!inView(r.x, r.y, r.r + 20)) continue;
-      g.fillStyle = 'rgba(0,0,0,.2)';
-      g.beginPath(); g.ellipse(r.x + 3, r.y + 5, r.r, r.r * 0.8, 0, 0, TAU); g.fill();
-      g.fillStyle = '#8b8a84';
-      g.beginPath(); g.arc(r.x, r.y, r.r, 0, TAU); g.fill();
-      g.fillStyle = '#a7a69e';
-      g.beginPath(); g.arc(r.x - r.r * 0.2, r.y - r.r * 0.25, r.r * 0.62, 0, TAU); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.2)';
-      g.beginPath(); g.arc(r.x - r.r * 0.35, r.y - r.r * 0.4, r.r * 0.22, 0, TAU); g.fill();
+      if (!inView(r.x, r.y, r.r * 2 + 30)) continue;
+      if (!r.path) {
+        r.path = new Path2D();
+        r.pts.forEach(function (q, i) { if (i) r.path.lineTo(q.x, q.y); else r.path.moveTo(q.x, q.y); });
+        r.path.closePath();
+      }
+      const t = ROCK_TONES[r.tone];
+      g.save(); g.translate(r.x, r.y);
+      g.save(); g.translate(r.r * 0.22, r.r * 0.34); g.fillStyle = 'rgba(0,0,0,.24)'; g.fill(r.path); g.restore();
+      g.fillStyle = t[0]; g.fill(r.path);
+      g.save(); g.translate(-r.r * 0.1, -r.r * 0.14); g.scale(0.74, 0.74); g.fillStyle = t[1]; g.fill(r.path); g.restore();
+      g.save(); g.translate(-r.r * 0.26, -r.r * 0.3); g.scale(0.34, 0.34); g.fillStyle = 'rgba(255,255,255,.2)'; g.fill(r.path); g.restore();
+      g.strokeStyle = 'rgba(30,28,24,.38)'; g.lineWidth = 1.3; g.lineCap = 'round';
+      g.beginPath();
+      for (const f of r.facets) { g.moveTo(f[0], f[1]); g.lineTo(f[2], f[3]); }
+      g.stroke();
+      for (const sp of r.spots) {
+        g.fillStyle = sp.moss ? 'rgba(70,112,45,.6)' : 'rgba(0,0,0,.2)';
+        g.beginPath(); g.arc(sp.x, sp.y, sp.r, 0, TAU); g.fill();
+      }
+      g.strokeStyle = 'rgba(35,33,29,.85)'; g.lineWidth = 1.6; g.lineJoin = 'round'; g.stroke(r.path);
+      g.restore();
     }
   }
 
@@ -551,6 +569,7 @@
     g.textAlign = 'center';
     g.font = 'bold 13px system-ui, sans-serif';
     for (const f of E.fx) {
+      if (f.inn) continue;
       const k = f.t / f.life;
       g.globalAlpha = 1 - k * k;
       g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.55)';
@@ -574,38 +593,78 @@
     g.fillRect(0, 0, cam.w, cam.h);
   }
 
-  function drawMini() {
-    const bb = W.bb, k = miniK, ox = bb.x0, oy = bb.y0;
-    mg.setTransform(1, 0, 0, 1, 0, 0);
-    mg.fillStyle = '#2b7a8e';
-    mg.fillRect(0, 0, mini.width, mini.height);
-    mg.fillStyle = '#3d5f27';
-    mg.beginPath();
-    W.poly.forEach(function (q, i) { const x = (q.x - ox) * k, y = (q.y - oy) * k; if (i) mg.lineTo(x, y); else mg.moveTo(x, y); });
-    mg.closePath(); mg.fill();
-    mg.strokeStyle = '#cdbb86'; mg.lineWidth = 1.5 * cam.dpr; mg.stroke();
-    mg.fillStyle = '#2b7a8e';
+  // Общая прорисовка карты: остров, водоёмы, гнездо, ресурсы, муравьи, паук, игрок.
+  // Контекст уже настроен так, что 1 единица = 1 единица мира; k — масштаб в пикселях, dpr — плотность
+  function mapContent(c, k, dpr) {
+    const px = function (v) { return v * dpr / k; };
+    c.fillStyle = '#3d5f27';
+    c.beginPath();
+    W.poly.forEach(function (q, i) { if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
+    c.closePath(); c.fill();
+    c.strokeStyle = '#cdbb86'; c.lineWidth = px(2); c.lineJoin = 'round'; c.stroke();
+    c.fillStyle = '#2b7a8e';
     for (const p of W.ponds) {
-      mg.beginPath();
-      p.pts.forEach(function (q, i) { const x = (p.x + q.x - ox) * k, y = (p.y + q.y - oy) * k; if (i) mg.lineTo(x, y); else mg.moveTo(x, y); });
-      mg.closePath(); mg.fill();
+      c.beginPath();
+      p.pts.forEach(function (q, i) { if (i) c.lineTo(p.x + q.x, p.y + q.y); else c.moveTo(p.x + q.x, p.y + q.y); });
+      c.closePath(); c.fill();
     }
-    mg.fillStyle = '#7a5230';
-    mg.beginPath(); mg.arc((N.x - ox) * k, (N.y - oy) * k, 5 * cam.dpr, 0, TAU); mg.fill();
-    const cols = { leaf: '#8be36a', nut: '#d9a066', mushroom: '#ff6b57' };
-    for (const n of W.nodes) { mg.fillStyle = cols[n.type]; mg.beginPath(); mg.arc((n.x - ox) * k, (n.y - oy) * k, 2.4 * cam.dpr, 0, TAU); mg.fill(); }
+    c.fillStyle = '#7a8078';
+    for (const r of W.rocks) { c.beginPath(); c.arc(r.x, r.y, px(1.6), 0, TAU); c.fill(); }
+    c.fillStyle = '#7a5230'; c.strokeStyle = '#2a1a0c'; c.lineWidth = px(1);
+    c.beginPath(); c.arc(N.x, N.y, px(5.5), 0, TAU); c.fill(); c.stroke();
+    const cols = { leaf: '#8be36a', nut: '#e0a45e', mushroom: '#ff6b57' };
+    c.lineWidth = px(0.9); c.strokeStyle = 'rgba(0,0,0,.7)';
+    for (const n of W.nodes) { c.fillStyle = cols[n.type]; c.beginPath(); c.arc(n.x, n.y, px(3.3), 0, TAU); c.fill(); c.stroke(); }
     for (const a of E.ants) {
-      mg.fillStyle = a.kind === 'soldier' ? '#ff8a5c' : '#101010';
-      mg.beginPath(); mg.arc((a.x - ox) * k, (a.y - oy) * k, 1.8 * cam.dpr, 0, TAU); mg.fill();
+      c.fillStyle = a.kind === 'soldier' ? '#ff8a5c' : '#101010';
+      c.beginPath(); c.arc(a.x, a.y, px(2), 0, TAU); c.fill();
     }
-    mg.fillStyle = '#c9c9d4';
-    for (const s of E.spiders) { mg.beginPath(); mg.arc((s.x - ox) * k, (s.y - oy) * k, 3.2 * cam.dpr, 0, TAU); mg.fill(); }
+    c.fillStyle = '#c9c9d4'; c.strokeStyle = '#222'; c.lineWidth = px(1);
+    for (const sp of E.spiders) { c.beginPath(); c.arc(sp.x, sp.y, px(4.4), 0, TAU); c.fill(); c.stroke(); }
     const P = E.player;
-    mg.fillStyle = '#fff'; mg.strokeStyle = '#000'; mg.lineWidth = 1;
-    mg.beginPath(); mg.arc((P.x - ox) * k, (P.y - oy) * k, 3 * cam.dpr, 0, TAU); mg.fill(); mg.stroke();
+    c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = px(1.3);
+    c.beginPath(); c.arc(P.x, P.y, px(4.2), 0, TAU); c.fill(); c.stroke();
   }
 
+  // Миникарта: небольшой участок вокруг игрока (внутри муравейника — схема подземелья)
+  const MINI_VIEW = 1300;
+  function drawMini() {
+    const w = mini.width, h = mini.height, dpr = cam.dpr;
+    if (A.inside) A.Inside.drawMini(mg, w, h, dpr);
+    else {
+      const k = w / MINI_VIEW, P = E.player;
+      mg.setTransform(1, 0, 0, 1, 0, 0);
+      mg.fillStyle = '#2b7a8e'; mg.fillRect(0, 0, w, h);
+      mg.setTransform(k, 0, 0, k, w / 2 - P.x * k, h / 2 - P.y * k);
+      mapContent(mg, k, dpr);
+    }
+    mg.setTransform(1, 0, 0, 1, 0, 0);
+    if (!A.inside) {
+      mg.font = 'bold ' + Math.round(12 * dpr) + 'px system-ui, sans-serif'; mg.textAlign = 'right';
+      mg.lineWidth = 3 * dpr; mg.strokeStyle = 'rgba(0,0,0,.7)'; mg.fillStyle = '#fff';
+      mg.strokeText('\u2922', w - 5 * dpr, h - 5 * dpr); mg.fillText('\u2922', w - 5 * dpr, h - 5 * dpr);   // значок «развернуть»
+    }
+  }
+
+  // Полная карта (открывается по нажатию на миникарту)
+  A.drawBigMap = function (cv) {
+    const c = cv.getContext('2d'), bb = W.bb, k = cv.width / (bb.x1 - bb.x0), dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#2b7a8e'; c.fillRect(0, 0, cv.width, cv.height);
+    c.setTransform(k, 0, 0, k, -bb.x0 * k, -bb.y0 * k);
+    mapContent(c, k, dpr * 1.6);
+  };
+
+  A.fade = 0;
+
   A.render = function (time) {
+    if (A.inside) {
+      A.Inside.render(time);
+      miniFrame++;
+      if (miniFrame % 4 === 0) drawMini();
+      drawFade();
+      return;
+    }
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#17110a';
     g.fillRect(0, 0, canvas.width, canvas.height);
@@ -649,5 +708,15 @@
 
     miniFrame++;
     if (miniFrame % 4 === 0) drawMini();
+    drawFade();
   };
+
+  function drawFade() {
+    if (A.fade <= 0) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = 'rgba(0,0,0,' + Math.min(1, A.fade * 2.5) + ')';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  A.gfx = { g: g, cam: cam, canvas: canvas, drawAnt: drawAnt, drawItem: drawItem, drawSpider: drawSpider };
 })(window.AWE);
