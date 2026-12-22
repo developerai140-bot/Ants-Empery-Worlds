@@ -3,7 +3,7 @@ window.AWE = window.AWE || {};
   'use strict';
   var C_CAP;
 
-  A.VERSION = 'Alpha 0.4';
+  A.VERSION = 'Alpha 0.5';
 
   A.C = {
     // Мир — остров неправильной формы посреди воды: радиус зависит от угла (см. shapeR)
@@ -41,13 +41,19 @@ window.AWE = window.AWE || {};
       { id: 'maple', chance: 0.15, min: 700, max: 1000 }
     ],
     // Радиус хитбокса ресурса (кнопка «Собирать» появляется, когда игрок его касается)
-    HIT_R: { pine: 54, birch: 51, maple: 57, nut: 51, mushroom: 57 },
+    // Виды грибов: шанс появления и сколько раз можно добыть (как у листьев)
+    MUSHROOMS: [
+      { id: 'amanita',  chance: 0.50, min: 300, max: 450 },
+      { id: 'leccinum', chance: 0.35, min: 450, max: 700 },
+      { id: 'boletus',  chance: 0.15, min: 700, max: 1000 }
+    ],
+    HIT_R: { pine: 54, birch: 51, maple: 57, nut: 51, amanita: 57, leccinum: 57, boletus: 60 },
 
     PLAYER:  { speed: 135, hp: 60, gatherTime: 1.4, radius: 7 },
     WORKER:  { speed: 94.5, hp: 12, gather: 2.5 },
     SOLDIER: { speed: 115, hpBase: 30, hpPerLv: 8, dmgBase: 6, dmgPerLv: 2, cd: 0.7, sight: 260 },
     // Существо (паук): на карте не больше одного, новое появляется не чаще раза в 5 минут
-    SPIDER:  { hp: 80, speed: 62, chase: 100, aggro: 210, dmg: 10, cd: 0.85, interval: 300, leash: 700, reward: 3 },
+    SPIDER:  { hp: 80, speed: 62, fast: 1.1, aggro: 210, dmg: 9999, cd: 0.85, interval: 300, leash: 700, reward: 3 },   // убивает с одного удара; в погоне на 10% быстрее игрока
 
     // Камеры хранения: вместимость по уровням (0 — не построена)
     CAP: [0, 25, 50, 100, 200, 500, 1000, 2000, 3000, 4000, 5000],
@@ -58,10 +64,22 @@ window.AWE = window.AWE || {};
       nut:      { res: ['leaf', 'mushroom'], cost: [5, 15, 25, 50, 100, 250, 500, 1000, 2500, 5000],    time: [30, 60, 150, 300, 600, 1200, 1800, 2400, 3000, 3600] }
     },
 
-    ANT: {
-      worker:  { cost: { mushroom: 1 },            time: 4 },
-      soldier: { cost: { nut: 20, mushroom: 10 },  time: 8 }
+    // Камера королевы (1 уровень есть с начала игры): стоимость в орехах, время (сек), лимит рабочих, уровень солдат (0 — закрыты)
+    QUEEN: { cost: [0, 25, 50, 75, 100], time: [0, 600, 1800, 3600, 9000], workers: [5, 10, 20, 40, 50], soldierLv: [0, 1, 2, 3, 4] },
+    // Ясли: стоимость в орехах, время (сек), мест для личинок, прибавка к скорости вылупления (%)
+    NURSERY: {
+      cost:  [10, 25, 50, 100, 200, 500, 1000, 2000, 4000, 5000],
+      time:  [300, 600, 1200, 1800, 2400, 3000, 3600, 9000, 18000, 36000],
+      larvae: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      speed: [1, 5, 10, 15, 20, 25, 30, 35, 40, 45]
     },
+    // Стоимость муравья и время вылупления личинки (сек) без ясель
+    ANT: {
+      worker:  { cost: { mushroom: 1 },            time: 60 },
+      soldier: { cost: { nut: 20, mushroom: 10 },  time: 150 }
+    },
+    // Пока игра закрыта, распределённые рабочие продолжают добывать: предметов в секунду на одного рабочего
+    AFK: { rate: 1 / 30, maxSec: 12 * 3600 },
 
     QUESTS: [
       { id: 'q1', stat: 'leaf',     target: 20,  reward: { nut: 10 } },
@@ -94,12 +112,27 @@ window.AWE = window.AWE || {};
     return out;
   };
   A.storeTime = function (type, lv) { return A.C.STORE[type].time[lv - 1]; };
-  A.nurseryCap = function (lv) { return 5 + 3 * (lv - 1); };
   A.soldierDmg = function (lv) { return A.C.SOLDIER.dmgBase + A.C.SOLDIER.dmgPerLv * (lv - 1); };
   A.soldierHp  = function (lv) { return A.C.SOLDIER.hpBase + A.C.SOLDIER.hpPerLv * (lv - 1); };
 
-  A.roomCost = function (room, lv) {
-    if (room === 'nursery')  return { nut: 25 * lv, mushroom: 6 * lv };
-    return { leaf: 20 * lv, mushroom: 8 * lv }; // barracks
+  // ----- камера королевы и ясли -----
+  A.ROOMS = ['queen', 'nursery', 'leaf', 'mushroom', 'nut'];       // все комнаты, которые можно строить
+  A.maxLv = function (room) { return room === 'queen' ? 5 : A.C.MAX_LEVEL; };
+  A.workerCap = function (lv) { return A.C.QUEEN.workers[(lv || A.state.rooms.queen) - 1]; };
+  A.soldierLevel = function (lv) { return A.C.QUEEN.soldierLv[(lv || A.state.rooms.queen) - 1]; };   // 0 — солдаты закрыты
+  A.soldierCap = function (lv) { return A.soldierLevel(lv) ? Math.floor(A.workerCap(lv) / 2) : 0; };
+  A.nurseryLarvae = function (lv) { lv = lv === undefined ? A.state.rooms.nursery : lv; return lv ? A.C.NURSERY.larvae[lv - 1] : 0; };
+  A.nurserySpeed = function (lv) { lv = lv === undefined ? A.state.rooms.nursery : lv; return 1 + (lv ? A.C.NURSERY.speed[lv - 1] / 100 : 0); };
+
+  // стоимость и время постройки уровня lv любой комнаты
+  A.buildCost = function (room, lv) {
+    if (room === 'queen') { const n = A.C.QUEEN.cost[lv - 1]; return n ? { nut: n } : {}; }
+    if (room === 'nursery') return { nut: A.C.NURSERY.cost[lv - 1] };
+    return A.storeCost(room, lv);
+  };
+  A.buildTime = function (room, lv) {
+    if (room === 'queen') return A.C.QUEEN.time[lv - 1];
+    if (room === 'nursery') return A.C.NURSERY.time[lv - 1];
+    return A.storeTime(room, lv);
   };
 })(window.AWE);

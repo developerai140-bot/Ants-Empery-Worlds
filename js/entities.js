@@ -121,18 +121,24 @@
 
   // ---------------- Муравьи ----------------
   E.makeAnt = function (kind, x, y) {
-    const hp = kind === 'soldier' ? A.soldierHp(A.state.rooms.barracks) : C.WORKER.hp;
+    const hp = kind === 'soldier' ? A.soldierHp(A.soldierLevel() || 1) : C.WORKER.hp;
     return {
       kind: kind, x: x, y: y, ang: Math.random() * 6.28, anim: Math.random() * 6,
       hp: hp, maxhp: hp, sgn: Math.random() < 0.5 ? -1 : 1,
       state: 'seek', node: null, timer: 0, carry: null, carrySub: null, cd: 0, flash: 0,
-      wx: x, wy: y, wt: 0, idx: 0, job: null
+      wx: x, wy: y, wt: 0, idx: 0, job: null,
+      loc: 'out',                                  // 'out' — на поверхности, 'in' — в муравейнике
+      home: kind === 'worker' ? 'q' : 's',         // 'q' — ещё не распределялся и живёт в комнате королевы
+      ix: 0, iy: 0, iang: 0, room: 'queen', path: null, pi: 0, moving: false
     };
   };
 
-  E.spawnAnt = function (kind) {
+  // where: 'queen' — новорождённый в комнате королевы, 'out' — на поверхности у гнезда
+  E.spawnAnt = function (kind, where) {
     const a = Math.random() * 6.28;
     const ant = E.makeAnt(kind, N.x + Math.cos(a) * (N.r + 6), N.y + Math.sin(a) * (N.r + 6));
+    if (where === 'queen') A.Inside.placeNewborn(ant);
+    else ant.home = 's';
     E.ants.push(ant);
     return ant;
   };
@@ -147,6 +153,7 @@
     const i = E.ants.indexOf(a);
     if (i >= 0) E.ants.splice(i, 1);
     A.fx(a.x, a.y - 8, '💀', '#fff');
+    A.Save.mark();
   }
 
   function nearestSpider(a, r) {
@@ -162,7 +169,7 @@
   function findNode(a) {
     let best = null, bd = 1e9;
     for (const n of W.nodes) {
-      if (a.job && n.type !== a.job) continue;
+      if (n.type !== a.job) continue;
       if (!A.storeFree(n.type)) continue;
       if (Math.hypot(n.x - N.x, n.y - N.y) > 1300) continue;
       let danger = false;
@@ -174,18 +181,26 @@
     return best;
   }
 
-  // Раздаём рабочим задания по числам из меню «Армия»
+  // Раздаём рабочим задания по числам из меню «Распределение». Нераспределённые остаются в комнате королевы.
   E.assignJobs = function () {
-    const al = A.state.alloc, ws = E.ants.filter(function (a) { return a.kind === 'worker'; });
+    const al = A.state.alloc;
+    const all = E.ants.filter(function (a) { return a.kind === 'worker'; });
+    // сначала те, кто уже работал на поверхности, потом сидящие у королевы
+    const ws = all.filter(function (a) { return a.home === 's'; }).concat(all.filter(function (a) { return a.home !== 's'; }));
     let i = 0;
+    const want = new Map();
     ['leaf', 'mushroom', 'nut'].forEach(function (t) {
       const n = Math.min(al[t], ws.length - i);
-      for (let k = 0; k < n; k++, i++) {
-        const w = ws[i];
-        if (w.job !== t) { w.job = t; if (w.node && w.node.type !== t) { releaseNode(w); if (w.state === 'go' || w.state === 'gather') w.state = 'seek'; } }
-      }
+      for (let k = 0; k < n; k++, i++) want.set(ws[i], t);
     });
-    for (; i < ws.length; i++) ws[i].job = null;
+    ws.forEach(function (w) {
+      const t = want.get(w) || null;
+      if (w.job === t) return;
+      w.job = t;
+      if (t) w.home = 's';
+      if (w.node && w.node.type !== t) { releaseNode(w); if (w.state === 'go' || w.state === 'gather') w.state = 'seek'; }
+      if (t && w.loc === 'in' && w.state === 'in_idle') { w.state = 'in_leave'; A.Inside.routeExit(w); }   // распределили: рабочий идёт к выходу
+    });
   };
 
   function idleWander(a, dt, spd, rmin, rmax) {
@@ -214,9 +229,9 @@
         break;
 
       case 'seek':
-        a.node = findNode(a);
+        a.node = a.job ? findNode(a) : null;
         if (a.node) { a.node.claimed = a; a.state = 'go'; }
-        else idleWander(a, dt, spd, 70, 160);
+        else idleWander(a, dt, spd, 70, 160);              // снят с работы — бегает у гнезда на поверхности
         break;
 
       case 'go':
@@ -237,11 +252,7 @@
         break;
 
       case 'home':
-        if (steer(a, N.x, N.y, spd, dt, 5) < N.r * 0.75) {
-          A.deliver(a.carry, 'worker', a.x, a.y);
-          a.carry = null; a.carrySub = null;
-          a.state = 'seek';
-        }
+        if (steer(a, N.x, N.y, spd, dt, 5) < N.r * 0.75) A.Inside.antEnter(a);   // заходит в муравейник, несёт добычу в свою комнату
         break;
     }
   }
@@ -265,7 +276,7 @@
       const d = steer(a, tgt.x, tgt.y, spd * 1.1, dt, 6);
       if (d < 26 && a.cd <= 0) {
         a.cd = C.SOLDIER.cd;
-        hitSpider(tgt, A.soldierDmg(A.state.rooms.barracks), 'soldier');
+        hitSpider(tgt, A.soldierDmg(A.soldierLevel() || 1), 'soldier');
         A.Audio.hit();
       }
       return;
@@ -361,7 +372,7 @@
       if (d < bd) { bd = d; tgt = P; }
     }
     for (const a of E.ants) {
-      if (Math.hypot(a.x - N.x, a.y - N.y) < C.SAFE_R - 10) continue;
+      if (a.loc === 'in' || Math.hypot(a.x - N.x, a.y - N.y) < C.SAFE_R - 10) continue;
       const d = dist(s, a);
       if (d < bd * 0.8 && d < bd) { bd = d; tgt = a; }
     }
@@ -371,7 +382,7 @@
 
     if (tgt) {
       s.state = 'chase';
-      const d = steer(s, tgt.x, tgt.y, C.SPIDER.chase, dt, 14);
+      const d = steer(s, tgt.x, tgt.y, C.PLAYER.speed * A.speedMul() * C.SPIDER.fast, dt, 14);
       if (d < 30 && s.cd <= 0) {
         s.cd = C.SPIDER.cd;
         if (tgt === P) hurtPlayer(C.SPIDER.dmg); else damageAnt(tgt, C.SPIDER.dmg);
@@ -411,23 +422,13 @@
     for (const a of E.ants) if (a.kind === 'soldier') a.idx = si++;
     for (const a of E.ants.slice()) {
       a.flash = Math.max(0, a.flash - dt);
-      if (a.kind === 'soldier') updateSoldier(a, dt); else updateWorker(a, dt);
+      if (a.loc === 'in') A.Inside.updateAnt(a, dt);
+      else if (a.kind === 'soldier') updateSoldier(a, dt); else updateWorker(a, dt);
     }
     for (const sp of E.spiders.slice()) updateSpider(sp, dt);
     spawnCreature(dt);
 
-    // личинки
-    for (let i = s.queue.length - 1; i >= 0; i--) {
-      const q = s.queue[i];
-      q.t -= dt;
-      if (q.t <= 0) {
-        s.queue.splice(i, 1);
-        E.spawnAnt(q.kind);
-        A.Audio.spawn();
-        A.fx(N.x, N.y - 30, '🐜', '#fff');
-        A.UI.toast(A.t('toast_born'));
-      }
-    }
+    A.updateLarvae(dt);
 
     for (let i = E.fx.length - 1; i >= 0; i--) {
       const f = E.fx[i];

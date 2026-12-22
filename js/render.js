@@ -126,6 +126,76 @@
     c.beginPath(); c.ellipse(3, -2, 4, 1.2, -0.3, 0, TAU); c.fill();
   }
 
+  // Мухомор: красная шляпка с белыми хлопьями, юбочное кольцо, клубневидное основание
+  function mushAmanita(c) {
+    c.fillStyle = '#ece3cb'; c.beginPath(); c.ellipse(0, 7.2, 3.9, 2.5, 0, 0, TAU); c.fill();
+    c.fillStyle = '#f2ead4'; c.beginPath(); c.moveTo(-2.1, -1); c.lineTo(-2.5, 7); c.lineTo(2.5, 7); c.lineTo(2.1, -1); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.1)'; c.fillRect(0.7, -1, 1.4, 8);
+    c.fillStyle = '#fffaf0'; c.beginPath(); c.ellipse(0, 2.6, 4.2, 1.3, 0, 0, TAU); c.fill();           // кольцо
+    c.fillStyle = 'rgba(0,0,0,.14)'; c.beginPath(); c.ellipse(0, 3.2, 4, 0.9, 0, 0, Math.PI); c.fill();
+    c.fillStyle = '#f0e6c8'; c.beginPath(); c.ellipse(0, -0.6, 9.6, 1.6, 0, 0, Math.PI); c.fill();       // пластинки
+    c.fillStyle = '#d0402e'; c.beginPath(); c.ellipse(0, -1, 10, 8, 0, Math.PI, TAU); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.ellipse(-3, -6, 4.5, 1.8, -0.3, 0, TAU); c.fill();
+    c.fillStyle = '#fff';
+    [[-5.2, -3.4, 1.3], [-1.2, -6.4, 1.5], [3.2, -5, 1.2], [5.8, -2.4, 1], [0.8, -2.2, 1.1], [-7, -1.4, 0.8], [2, -7.2, 0.8]].forEach(function (q) {
+      c.beginPath(); c.arc(q[0], q[1], q[2], 0, TAU); c.fill();
+    });
+  }
+
+  // Белый гриб: массивная бочонковидная ножка с сеточкой, бурая подушковидная шляпка со светлым краем
+  function mushBoletus(c) {
+    c.fillStyle = '#e8dbb8';
+    c.beginPath(); c.moveTo(-3.2, -1); c.bezierCurveTo(-6.6, 2, -6.4, 7, -3.4, 8.2); c.lineTo(3.4, 8.2);
+    c.bezierCurveTo(6.4, 7, 6.6, 2, 3.2, -1); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.1)'; c.beginPath(); c.ellipse(3.6, 4, 2, 4.4, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 0.5;                                              // «сеточка»
+    c.beginPath();
+    for (let i = -2; i <= 2; i++) { c.moveTo(i * 1.4 - 1, -0.6); c.lineTo(i * 1.4 + 1, 2.8); c.moveTo(i * 1.4 + 1, -0.6); c.lineTo(i * 1.4 - 1, 2.8); }
+    c.stroke();
+    c.fillStyle = '#f2ead0'; c.beginPath(); c.ellipse(0, -0.6, 10.4, 1.6, 0, 0, Math.PI); c.fill();          // трубчатый слой
+    c.fillStyle = '#a56b36'; c.beginPath(); c.ellipse(0, -1, 10.8, 8.2, 0, Math.PI, TAU); c.fill();
+    c.fillStyle = '#c99a5c'; c.beginPath(); c.ellipse(-0.6, -2.2, 8.4, 5.8, 0, Math.PI, TAU); c.fill();
+    c.fillStyle = '#dec28d'; c.beginPath(); c.ellipse(-1.2, -3.4, 5.2, 3.2, 0, Math.PI, TAU); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.ellipse(-3.5, -6.4, 3.8, 1.3, -0.3, 0, TAU); c.fill();
+  }
+
+  // Подосиновик: оранжево-красная шляпка, высокая ножка, покрытая тёмными чешуйками
+  function mushLeccinum(c) {
+    c.save(); c.translate(0, -1);
+    c.fillStyle = '#ebe6d8'; c.beginPath(); c.moveTo(-2.1, -1); c.lineTo(-2.7, 10); c.lineTo(2.7, 10); c.lineTo(2.1, -1); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.1)'; c.fillRect(0.6, -1, 1.5, 11);
+    c.fillStyle = '#4a4440';
+    for (let i = 0; i < 9; i++) {
+      const y = i * 1.15 - 0.2, o = (i % 2) ? -0.9 : 0.8;
+      c.fillRect(-1.6 + o, y, 1.1, 0.5); c.fillRect(0.5 + o * 0.5, y + 0.5, 1.1, 0.5);
+    }
+    c.fillStyle = '#e9e0c6'; c.beginPath(); c.ellipse(0, -0.6, 9.2, 1.5, 0, 0, Math.PI); c.fill();
+    c.fillStyle = '#bd4f24'; c.beginPath(); c.ellipse(0, -1, 9.6, 7.2, 0, Math.PI, TAU); c.fill();
+    c.fillStyle = '#d4693a'; c.beginPath(); c.ellipse(-0.8, -2.4, 7.2, 4.8, 0, Math.PI, TAU); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.ellipse(-3, -5.4, 3.6, 1.2, -0.3, 0, TAU); c.fill();
+    c.restore();
+  }
+
+  // Личинка: белое сегментированное тельце
+  function larvaShape(c, sz, soldier) {
+    c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(1, sz * 0.55, sz * 1.0, sz * 0.42, 0, 0, TAU); c.fill();
+    c.fillStyle = soldier ? '#f2dfa0' : '#efe6c8';
+    c.beginPath(); c.ellipse(0, 0, sz, sz * 0.58, 0.25, 0, TAU); c.fill();
+    c.fillStyle = soldier ? '#d9c070' : '#cdbf94';
+    c.beginPath(); c.ellipse(sz * 0.78, sz * 0.12, sz * 0.3, sz * 0.28, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(110,90,50,.45)'; c.lineWidth = Math.max(0.6, sz * 0.07);
+    for (let j = -2; j <= 1; j++) { c.beginPath(); c.moveTo(j * sz * 0.3, -sz * 0.5); c.lineTo(j * sz * 0.3 - 1, sz * 0.5); c.stroke(); }
+    c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.ellipse(-sz * 0.2, -sz * 0.25, sz * 0.5, sz * 0.14, 0.2, 0, TAU); c.fill();
+  }
+
+  function drawLarva(c, x, y, pr, soldier) {
+    const sz = (soldier ? 11 : 8) + (soldier ? 8 : 6) * Math.max(0.15, Math.min(1, pr));
+    c.save(); c.translate(x, y); larvaShape(c, sz, soldier);
+    c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(-12, sz * 0.8 + 2, 24, 4);
+    c.fillStyle = '#9be86a'; c.fillRect(-11, sz * 0.8 + 3, 22 * Math.max(0, Math.min(1, pr)), 2);
+    c.restore();
+  }
+
   function drawItem(c, t, x, y, s, sub) {
     c.save(); c.translate(x, y); c.scale(s, s);
     if (t === 'leaf') {
@@ -140,13 +210,12 @@
       c.beginPath(); c.ellipse(0, -5, 7, 4, 0, Math.PI, TAU); c.fill();
       c.fillStyle = 'rgba(255,255,255,.28)';
       c.beginPath(); c.ellipse(-2.5, 2, 1.8, 3.4, 0, 0, TAU); c.fill();
+    } else if (t === 'larva') {
+      c.rotate(-0.3); larvaShape(c, sub === 'soldier' ? 11 : 9, sub === 'soldier');
     } else {
-      c.fillStyle = '#e8dcc0';
-      c.fillRect(-2.4, -1, 4.8, 8);
-      c.fillStyle = '#d0402e';
-      c.beginPath(); c.ellipse(0, -1, 9, 7, 0, Math.PI, TAU); c.fill();
-      c.fillStyle = '#fff';
-      c.beginPath(); c.arc(-3.5, -4.5, 1.4, 0, TAU); c.arc(2.5, -6, 1.2, 0, TAU); c.arc(4.5, -2.8, 1, 0, TAU); c.fill();
+      if (sub === 'boletus') mushBoletus(c);
+      else if (sub === 'leccinum') mushLeccinum(c);
+      else mushAmanita(c);
     }
     c.restore();
   }
@@ -350,7 +419,7 @@
     worker: { sc: 5.0, cx: 2.9 }, soldier: { sc: 4.1, cx: 2.7 }, queen: { sc: 2.7, cx: -6 },
     spider: { sc: 3.2, cx: -2.5 },
     'leaf:pine': { sc: 5.2, cx: 0 }, 'leaf:birch': { sc: 5.2, cx: 0 }, 'leaf:maple': { sc: 5.6, cx: 0 },
-    nut: { sc: 6.5, cx: 0 }, mushroom: { sc: 6.5, cx: 0 }
+    nut: { sc: 6.5, cx: 0 }, 'mushroom:amanita': { sc: 6.4, cx: 0 }, 'mushroom:boletus': { sc: 6.2, cx: 0 }, 'mushroom:leccinum': { sc: 5.6, cx: 0 }
   };
   A.drawPreview = function (cv, kind, mul) {
     mul = mul || 1;
@@ -364,6 +433,7 @@
     if (kind === 'worker' || kind === 'soldier' || kind === 'queen') drawAnt(c, 0, 0, 0, sc, kind, 0, { still: true });
     else if (kind === 'spider') drawSpider(c, 0, 0, 0, sc, 0, false);
     else if (kind.indexOf('leaf:') === 0) { c.rotate(-0.35); drawItem(c, 'leaf', 0, 0, sc, kind.slice(5)); }
+    else if (kind.indexOf('mushroom:') === 0) drawItem(c, 'mushroom', 0, 0, sc, kind.slice(9));
     else drawItem(c, kind, 0, 0, sc);
     c.restore();
   };
@@ -612,15 +682,16 @@
     for (const r of W.rocks) { c.beginPath(); c.arc(r.x, r.y, px(1.6), 0, TAU); c.fill(); }
     c.fillStyle = '#7a5230'; c.strokeStyle = '#2a1a0c'; c.lineWidth = px(1);
     c.beginPath(); c.arc(N.x, N.y, px(5.5), 0, TAU); c.fill(); c.stroke();
-    const cols = { leaf: '#8be36a', nut: '#e0a45e', mushroom: '#ff6b57' };
-    c.lineWidth = px(0.9); c.strokeStyle = 'rgba(0,0,0,.7)';
-    for (const n of W.nodes) { c.fillStyle = cols[n.type]; c.beginPath(); c.arc(n.x, n.y, px(3.3), 0, TAU); c.fill(); c.stroke(); }
-    for (const a of E.ants) {
+    for (const n of W.nodes) {                                   // ресурсы — те же модельки, что и на поле
+      c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.arc(n.x, n.y, px(5.4), 0, TAU); c.fill();
+      drawItem(c, n.type, n.x, n.y, px(0.5), n.sub);
+    }
+    for (const a of E.ants) {                                    // муравьи остаются точками
+      if (a.loc === 'in') continue;
       c.fillStyle = a.kind === 'soldier' ? '#ff8a5c' : '#101010';
       c.beginPath(); c.arc(a.x, a.y, px(2), 0, TAU); c.fill();
     }
-    c.fillStyle = '#c9c9d4'; c.strokeStyle = '#222'; c.lineWidth = px(1);
-    for (const sp of E.spiders) { c.beginPath(); c.arc(sp.x, sp.y, px(4.4), 0, TAU); c.fill(); c.stroke(); }
+    for (const sp of E.spiders) drawSpider(c, sp.x, sp.y, sp.ang, px(0.3), sp.anim, false);      // существа — модельки
     const P = E.player;
     c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = px(1.3);
     c.beginPath(); c.arc(P.x, P.y, px(4.2), 0, TAU); c.fill(); c.stroke();
@@ -679,7 +750,7 @@
     drawNodes(time);
 
     for (const a of E.ants) {
-      if (!inView(a.x, a.y, 40)) continue;
+      if (a.loc === 'in' || !inView(a.x, a.y, 40)) continue;
       const sol = a.kind === 'soldier';
       drawAnt(g, a.x, a.y, a.ang, sol ? 0.95 : 0.85, a.kind, a.anim, { carry: a.carry, sub: a.carrySub, flash: a.flash > 0, still: false });
       if (a.hp < a.maxhp) hpBar(a.x, a.y - (sol ? 17 : 13), sol ? 20 : 15, a.hp / a.maxhp, '#ff8a5c');
@@ -718,5 +789,5 @@
     g.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  A.gfx = { g: g, cam: cam, canvas: canvas, drawAnt: drawAnt, drawItem: drawItem, drawSpider: drawSpider };
+  A.gfx = { g: g, cam: cam, canvas: canvas, drawAnt: drawAnt, drawItem: drawItem, drawSpider: drawSpider, drawLarva: drawLarva };
 })(window.AWE);

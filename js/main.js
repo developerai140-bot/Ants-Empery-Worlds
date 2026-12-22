@@ -20,6 +20,17 @@
     A.UI.syncRally();
     A.UI.updateHud();
     if (!A.state.flags.h1) { A.state.flags.h1 = true; A.UI.hint(A.t('hint1'), 11000); }
+    // пока игра была закрыта, рабочие добывали ресурсы, а личинки вылуплялись
+    if (A.state.savedAt) afkReport(A.afk((Date.now() - A.state.savedAt) / 1000));
+    if (A.state.seenLog !== A.VERSION) setTimeout(function () { A.UI.toast(A.t('toast_newver', A.VERSION)); }, 1500);
+  }
+
+  function afkReport(r) {
+    if (!r) return;
+    const parts = [];
+    ['leaf', 'mushroom', 'nut'].forEach(function (t) { if (r.got[t]) parts.push(A.ICON[t] + ' ' + r.got[t]); });
+    if (r.born) parts.push('🐜 ' + r.born);
+    if (parts.length) A.UI.toast(A.t('afk_report', A.fmtTime(r.sec), parts.join('  ')));
   }
 
   function update(dt) {
@@ -31,6 +42,7 @@
     A.fade = Math.max(0, A.fade - dt);
     A.updateCamera();
     A.UI.setGatherReady(!!E.player.near);
+    A.UI.setDropVisible(!!E.player.carry);
 
     uiTimer -= dt;
     if (uiTimer <= 0) {
@@ -46,6 +58,7 @@
   function frame(ts) {
     let raw = (ts - last) / 1000;
     last = ts;
+    if (raw > 4 && A.running) afkReport(A.afk(raw));     // вкладку надолго сворачивали: рабочие всё это время добывали
     if (!(raw > 0) || raw > 0.25) raw = 1 / 60;          // первый кадр или возврат из фона
     raw = Math.min(raw, 0.1);
     dtS += (raw - dtS) * 0.2;
@@ -71,14 +84,15 @@
     }
     E.initSpiders();
 
-    // восстанавливаем муравьёв из сохранения
-    for (let i = 0; i < Math.max(0, A.state.workers | 0); i++) E.spawnAnt('worker');
-    for (let i = 0; i < Math.max(0, A.state.soldiers | 0); i++) E.spawnAnt('soldier');
-    // раскидываем по двору, чтобы не стояли в одной точке
-    for (const a of E.ants) {
-      const ang = Math.random() * 6.28, r = 70 + Math.random() * 80;
-      a.x = C.NEST.x + Math.cos(ang) * r; a.y = C.NEST.y + Math.sin(ang) * r;
-    }
+    // восстанавливаем муравьёв из сохранения: нераспределённые рабочие — в комнате королевы, остальные — у гнезда
+    (A.state.ants || []).forEach(function (r) {
+      if (r.k === 'worker' && r.h === 'q') E.spawnAnt('worker', 'queen');
+      else {
+        const a = E.spawnAnt(r.k === 'soldier' ? 'soldier' : 'worker', 'out');
+        const ang = Math.random() * 6.28, rad = 70 + Math.random() * 80;
+        a.x = C.NEST.x + Math.cos(ang) * rad; a.y = C.NEST.y + Math.sin(ang) * rad;
+      }
+    });
 
     A.UI.init();
     A.UI.applyLang();

@@ -55,6 +55,9 @@
   gbtn.addEventListener('pointercancel', gatherEnd);
   gbtn.addEventListener('lostpointercapture', gatherEnd);
 
+  // Кнопка «Выбросить» (появляется, когда что-то несёшь)
+  document.getElementById('btn-drop').addEventListener('click', function () { A.dropCarry(); });
+
   // Кнопка сбора солдат
   const rally = document.getElementById('btn-rally');
   rally.addEventListener('click', function () { A.toggleRally(); });
@@ -63,6 +66,7 @@
   window.addEventListener('keydown', function (e) {
     I.keys[e.code] = true;
     if (e.code === 'KeyR' && !e.repeat) A.toggleRally();
+    if (e.code === 'KeyQ' && !e.repeat && A.started) A.dropCarry();
     if (e.code === 'Space' || e.code.indexOf('Arrow') === 0) e.preventDefault();
   });
   window.addEventListener('keyup', function (e) { I.keys[e.code] = false; });

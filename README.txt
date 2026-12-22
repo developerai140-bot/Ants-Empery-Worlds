@@ -1,4 +1,4 @@
-ANTS WORLD EMPERY  (Alpha 0.4)
+ANTS WORLD EMPERY  (Alpha 0.5)
 2D top-down ant colony game for phones. Runs in any modern browser.
 
 HOW TO RUN
@@ -18,27 +18,32 @@ CONTROLS
 - The player cannot attack. Run to the nest or call soldiers when a spider chases you.
 
 GAMEPLAY
-- Everything starts from zero (Alpha 0.4 reset all old progress). No workers, no resources, no storage chambers.
-- Storage chambers (Colony menu): one per resource, levels 1-10, each level costs resources and build time.
-  Build time is real time and keeps running while the game is closed.
-  Start: build the Mushroom chamber (free, 1 second), gather a mushroom, then build the others.
-- To store loot walk onto the dark hole in the middle of the nest: you enter the anthill. Carry the loot to the chamber of
-  its resource. Walk to the bright circle at the top to leave. Only built chambers exist inside.
-- Only 4 resources exist at once: 2 leaves, 1 acorn, 1 mushroom, each can be gathered 300-1000 times.
-- Army menu -> Worker assignment: send workers to a chosen resource. Free workers pick the nearest one.
-  A worker costs 1 mushroom. Workers only gather a resource whose storage chamber is built and not full.
-- Only one creature (spider) can be on the map; a new one appears no more often than once per 5 minutes.
-- Bestiary: Plants / Creatures. Tap a picture to read the full description.
-- Progress is saved automatically. Settings -> Saving: save now, show/copy a save code, load from a code.
+- Colony menu: storage chambers (leaf, mushroom, nut), Queen chamber (5 levels) and Crèche (10 levels). Build time is real time
+  and keeps running while the game is closed. Start: build the Mushroom chamber (free, 1 second).
+- To store loot walk onto the dark hole in the middle of the nest: you enter the anthill. Carry the loot to the chamber of its
+  resource. Walk to the bright circle at the top to leave. Use the trash button (or Q) to drop a wrong resource or larva.
+- Ants: Army menu orders an ant (worker 1 mushroom; soldier 20 nuts + 10 mushrooms). A LARVA appears at the queen.
+  It hatches by itself (worker 1 min, soldier 2 min 30 s). Inside the anthill walk up to a larva and hold the button to pick it up,
+  carry it to the Crèche: there it hatches faster (+1% ... +45%).
+- The Queen chamber sets the worker limit (5/10/20/40/50) and unlocks soldiers (level 2+). Soldier limit = half of the worker limit.
+- Newborn workers run around the queen room until you assign them (menu with the compass icon: Worker assignment).
+  Assigned workers go out, gather the chosen resource and carry it into the anthill to the right chamber.
+  A worker taken off a resource runs around the nest on the surface. Soldiers go out at once and guard the nest.
+- Tap the ant icon at the top to see how many ants you have (workers, soldiers, larvae).
+- Assigned workers keep gathering while the game is closed or minimised (about 1 item per 30 s per worker, max 12 h).
+- Only 4 resources exist at once: 2 leaves, 1 nut, 1 mushroom (3 leaf kinds, 3 mushroom kinds). Each can be gathered 300-1000 times.
+- The creature (spider) kills any ant or you with one bite and chases 10% faster than the player. Only one creature at a time,
+  a new one no more often than once per 5 minutes. The anthill and the area around the nest are safe.
+- Bestiary: Plants (Leaves, Mushrooms, Nuts) and Creatures. Tap a picture to read the full description.
+- Settings: Update log (a red dot shows an unread new version), saving, save code.
 
-WHAT'S NEW IN ALPHA 0.4
-- Resources are 3x bigger. Rocks are irregular and more realistic.
-- Bestiary: only leaves and the spider, images are clickable and open full info.
-- Worker assignment per resource.
-- Three storage chambers with levels, costs and build times.
-- You can enter the anthill and walk through its tunnels and chambers.
-- Minimap shows a small area; tap it for the full map.
-- All progress was reset by this update (old saves are ignored; only language/sound settings were kept).
+WHAT'S NEW IN ALPHA 0.5
+- Update log, Drop button, resource and creature models on the map and minimap.
+- Bestiary sections Leaves / Mushrooms / Nuts; porcini, birch bolete, fly agaric.
+- Nursery and Barracks removed; Queen chamber and Crèche added.
+- Larvae, ants born in the queen room, workers carry loot inside, assignment menu, Ants window.
+- AFK gathering, one-hit creature, creature 10% faster than the player.
+- Only ants were reset by this update; resources, chambers and quests are kept.
 
 FILES
 index.html        page

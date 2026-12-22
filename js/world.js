@@ -170,7 +170,8 @@
     if (saved && saved.length) {
       for (const n of saved) {
         if (!n || !C.LIMITS[n.type] || !(n.amount > 0)) continue;
-        const nn = W.addNode(n.type, n.sub, n.x, n.y, n.amount, n.max);
+        const sub = n.sub || (n.type === 'mushroom' ? 'amanita' : null);     // грибы из сохранения 0.4 без вида — мухоморы
+        const nn = W.addNode(n.type, sub, n.x, n.y, n.amount, n.max);
         nn.id = W.nodeId - 1;
       }
     }
@@ -191,11 +192,13 @@
     return null;
   };
 
-  W.rollLeaf = function () {
+  function roll(list) {
     let r = Math.random();
-    for (const l of C.LEAVES) { if (r < l.chance) return l; r -= l.chance; }
-    return C.LEAVES[0];
-  };
+    for (const l of list) { if (r < l.chance) return l; r -= l.chance; }
+    return list[0];
+  }
+  W.rollLeaf = function () { return roll(C.LEAVES); };
+  W.rollMushroom = function () { return roll(C.MUSHROOMS); };
 
   function randInt(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
 
@@ -204,7 +207,7 @@
       id: W.nodeId++, type: type, sub: sub || null, x: x, y: y, amount: amount, max: max || amount,
       removed: false, bob: Math.random() * 6
     };
-    n.hr = C.HIT_R[type === 'leaf' ? n.sub : type];
+    n.hr = C.HIT_R[n.sub || type];
     W.nodes.push(n);
     return n;
   };
@@ -218,6 +221,9 @@
     if (type === 'leaf') {
       const l = W.rollLeaf(), amt = randInt(l.min, l.max);
       W.addNode('leaf', l.id, p.x, p.y, amt);
+    } else if (type === 'mushroom') {
+      const m = W.rollMushroom(), amt = randInt(m.min, m.max);
+      W.addNode('mushroom', m.id, p.x, p.y, amt);
     } else {
       const rg = C.AMOUNT[type], amt = randInt(rg[0], rg[1]);
       W.addNode(type, null, p.x, p.y, amt);

@@ -13,10 +13,9 @@
     mushroom: { x: 1260, y: 300,  rx: 230, ry: 125, tun: [800, 300, 1260, 300],  seed: 2 },
     nut:      { x: 340,  y: 610,  rx: 230, ry: 125, tun: [800, 610, 340, 610],   seed: 3 },
     nursery:  { x: 1260, y: 610,  rx: 230, ry: 125, tun: [800, 610, 1260, 610],  seed: 4 },
-    barracks: { x: 1300, y: 930,  rx: 190, ry: 120, tun: [800, 930, 1300, 930],  seed: 5 },
     queen:    { x: 800,  y: 1010, rx: 290, ry: 150, tun: null,                  seed: 6 }
   };
-  const ORDER = ['leaf', 'mushroom', 'nut', 'nursery', 'barracks', 'queen'];
+  const ORDER = ['leaf', 'mushroom', 'nut', 'nursery', 'queen'];
   const CAVE = { x0: 60, y0: 0, x1: 1620, y1: 1200 };
 
   function built(k) { return k === 'queen' || A.state.rooms[k] >= 1; }
@@ -43,6 +42,143 @@
     return false;
   };
 
+  // ---------- маршруты муравьёв по туннелям ----------
+  const JY = { entrance: 140, leaf: 300, mushroom: 300, nut: 610, nursery: 610, queen: 1000 };   // высота развилки у ствола
+  function mouthOf(room) { const c = CH[room]; return [c.x + (c.x < 800 ? 1 : -1) * (c.rx - 20), JY[room]]; }
+
+  function buildRoute(cur, dest, tx, ty) {
+    const pts = [];
+    if (cur !== 'entrance') {
+      if (cur !== 'queen') pts.push(mouthOf(cur));
+      pts.push([800, JY[cur]]);
+    }
+    pts.push([800, JY[dest]]);
+    if (dest !== 'entrance' && dest !== 'queen') pts.push(mouthOf(dest));
+    pts.push([tx, ty]);
+    return pts;
+  }
+
+  function inEllipse(x, y, c, k) { const ex = (x - c.x) / (c.rx * k), ey = (y - c.y) / (c.ry * k); return ex * ex + ey * ey < 1; }
+
+  // Случайная точка в комнате королевы
+  In.queenPoint = function (k0, k1) {
+    const c = CH.queen, a = Math.random() * TAU, r = Math.sqrt((k0 || 0.1) * (k0 || 0.1) + Math.random() * ((k1 || 0.6) * (k1 || 0.6) - (k0 || 0.1) * (k0 || 0.1)));
+    return { x: c.x + Math.cos(a) * c.rx * r, y: c.y + Math.sin(a) * c.ry * r * 0.9 };
+  };
+
+  In.placeNewborn = function (a) {                     // муравей появляется в комнате королевы
+    const p = In.queenPoint(0.15, 0.6);
+    a.loc = 'in'; a.room = 'queen'; a.ix = p.x; a.iy = p.y; a.iang = Math.random() * TAU; a.wt = 0;
+    a.x = N.x; a.y = N.y;
+    if (a.kind === 'soldier') { a.state = 'in_leave'; In.routeExit(a); }          // солдаты сразу бегут охранять поверхность
+    else a.state = 'in_idle';                                                   // рабочие бегают по комнате, пока их не распределят
+  };
+
+  In.routeExit = function (a) { a.path = buildRoute(a.room, 'entrance', 800, 72); a.pi = 0; };
+
+  // Рабочий зашёл в муравейник с добычей: несёт её в камеру своего ресурса
+  In.antEnter = function (a) {
+    a.loc = 'in'; a.room = 'entrance'; a.ix = 800; a.iy = 130; a.iang = Math.PI / 2; a.x = N.x; a.y = N.y;
+    if (a.carry && built(a.carry)) {
+      const c = CH[a.carry], r = Math.sqrt(Math.random()) * 0.45, ang = Math.random() * TAU;
+      a.path = buildRoute('entrance', a.carry, c.x + Math.cos(ang) * c.rx * r, c.y + Math.sin(ang) * c.ry * r * 0.8);
+      a.pi = 0; a.state = 'in_deliver'; a.dest = a.carry;
+    } else {
+      if (a.carry) { a.carry = null; a.carrySub = null; }
+      a.state = 'in_leave'; In.routeExit(a);
+    }
+  };
+
+  function follow(a, dt, spd) {
+    a.moving = false;
+    if (!a.path || a.pi >= a.path.length) return true;
+    const t = a.path[a.pi], dx = t[0] - a.ix, dy = t[1] - a.iy, d = Math.hypot(dx, dy);
+    if (d < 6) { a.pi++; return a.pi >= a.path.length; }
+    const st = Math.min(d, spd * dt);
+    a.ix += dx / d * st; a.iy += dy / d * st;
+    a.iang = angLerp(a.iang, Math.atan2(dy, dx), dt * 10);
+    a.anim += dt * spd * 0.09;
+    a.moving = true;
+    return false;
+  }
+
+  In.updateAnt = function (a, dt) {
+    const spd = (a.kind === 'soldier' ? C.SOLDIER.speed : C.WORKER.speed) * (a.carry ? 0.9 : 1);
+    switch (a.state) {
+      case 'in_idle': {                                // рабочий бегает по комнате королевы
+        a.wt -= dt;
+        if (a.wt <= 0) { const p = In.queenPoint(0.1, 0.75); a.wx = p.x; a.wy = p.y; a.wt = 2 + Math.random() * 4; }
+        const dx = a.wx - a.ix, dy = a.wy - a.iy, d = Math.hypot(dx, dy);
+        a.moving = d > 6;
+        if (a.moving) {
+          const st = Math.min(d, spd * 0.55 * dt);
+          a.ix += dx / d * st; a.iy += dy / d * st;
+          a.iang = angLerp(a.iang, Math.atan2(dy, dx), dt * 8);
+          a.anim += dt * spd * 0.05;
+        }
+        break;
+      }
+      case 'in_deliver':
+        if (follow(a, dt, spd)) {
+          A.deliver(a.carry, 'worker', a.ix, a.iy, true);
+          a.carry = null; a.carrySub = null;
+          a.room = a.dest || 'queen';
+          a.state = 'in_leave'; In.routeExit(a);
+        }
+        break;
+      case 'in_leave':
+        if (!a.path) In.routeExit(a);
+        if (follow(a, dt, spd)) {                       // вышел на поверхность
+          const ang = Math.random() * TAU;
+          a.loc = 'out'; a.room = 'entrance';
+          a.x = N.x + Math.cos(ang) * (N.r + 10); a.y = N.y + Math.sin(ang) * (N.r + 10);
+          a.wt = 0; a.state = 'seek'; a.path = null; a.moving = false;
+        }
+        break;
+      default:
+        a.state = 'in_idle';
+    }
+    // комната, в которой находится муравей (для маршрутов)
+    if (a.state === 'in_idle') a.room = 'queen';
+    else if (a.path && a.pi > 0) { /* движение по ходам: room обновляется в конце маршрута */ }
+  };
+
+  // ---------- личинки ----------
+  const SLOTS = [];
+  for (let r = 0; r < 3; r++) for (let q = 0; q < 4; q++) SLOTS.push({ x: CH.nursery.x - 135 + q * 90, y: CH.nursery.y - 55 + r * 55 });
+
+  function freeSlot() {
+    const used = {};
+    A.state.larvae.forEach(function (l) { if (l.loc === 'nursery' && l.slot !== undefined) used[l.slot] = true; });
+    for (let i = 0; i < SLOTS.length; i++) if (!used[i]) return i;
+    return -1;
+  }
+  function nurseryCount() { return A.state.larvae.filter(function (l) { return l.loc === 'nursery'; }).length; }
+
+  function toNursery(l) {
+    const i = freeSlot();
+    if (i < 0 || nurseryCount() >= A.nurseryLarvae()) return false;
+    l.loc = 'nursery'; l.slot = i; l.x = SLOTS[i].x; l.y = SLOTS[i].y; l.held = false;
+    return true;
+  }
+
+  In.dropLarva = function () {
+    const P = E.player, p = E.inner;
+    const l = A.state.larvae.find(function (x) { return x.id === P.carrySub; });
+    P.carry = null; P.carrySub = null;
+    if (!l) return;
+    l.held = false; l.loc = 'floor'; l.slot = undefined;
+    if (A.inside && built('nursery') && inEllipse(p.x, p.y, CH.nursery, 0.85) && toNursery(l)) return;
+    l.x = p.x; l.y = p.y;
+  };
+
+  function pickLarva(l) {
+    const P = E.player;
+    P.carry = 'larva'; P.carrySub = l.id;
+    l.held = true; l.loc = 'floor'; l.slot = undefined;
+    A.Audio.pickup();
+  }
+
   function angLerp(a, b, t) {
     let d = b - a;
     while (d > Math.PI) d -= TAU;
@@ -58,8 +194,9 @@
     if (!In.queen) In.queen = { x: 800, y: 1010, ang: 0, anim: 0, tx: 800, ty: 1010, wait: 1, moving: false };
     A.fade = 0.4;
     A.Audio.click();
-    if (P.carry && !built(P.carry)) A.UI.toast(A.t('toast_nostore', A.t('res_' + P.carry)));
+    if (P.carry && P.carry !== 'larva' && !built(P.carry)) A.UI.toast(A.t('toast_nostore', A.t('res_' + P.carry)));
     if (!A.state.flags.h5) { A.state.flags.h5 = true; A.UI.hint(A.t('hint5'), 11000); }
+    if (P.carry === 'larva' && !A.state.larvae.some(function (l) { return l.id === P.carrySub; })) { P.carry = null; P.carrySub = null; }
   };
 
   In.exit = function () {
@@ -84,9 +221,41 @@
       p.anim += dt * spd * 0.09 * Math.min(1, m);
     }
 
-    // добычу нужно донести до камеры своего ресурса
+    const S = A.state;
     p.dcd = Math.max(0, p.dcd - dt);
-    if (P.carry && built(P.carry) && p.dcd <= 0) {
+    p.tcd = Math.max(0, (p.tcd || 0) - dt);
+
+    // личинки: подойти вплотную и зажать кнопку, чтобы взять; в яслях они вылупляются быстрее
+    P.near = null;
+    if (!P.carry) {
+      let best = null, bd = 34;
+      for (const l of S.larvae) {
+        if (l.held) continue;
+        const d = Math.hypot(l.x - p.x, l.y - p.y);
+        if (d < bd) { bd = d; best = l; }
+      }
+      P.near = best;
+      if (best && I.gather) {
+        if (P.gnode !== best) { P.gnode = best; P.gather = 0; }
+        P.gather += dt / 0.6;
+        if (P.gather >= 1) { pickLarva(best); P.gnode = null; P.gather = 0; P.near = null; }
+      } else { P.gnode = null; P.gather = 0; }
+    } else { P.gnode = null; P.gather = 0; }
+
+    if (P.carry === 'larva') {
+      const l = S.larvae.find(function (x) { return x.id === P.carrySub; });
+      if (!l) { P.carry = null; P.carrySub = null; }
+      else {
+        l.x = p.x; l.y = p.y;
+        if (built('nursery') && inEllipse(p.x, p.y, CH.nursery, 0.8)) {          // в яслях личинку кладём на место
+          if (toNursery(l)) { P.carry = null; P.carrySub = null; A.Audio.deliver(); A.Save.mark(); A.fx(p.x, p.y - 14, '💤', '#fff', true); }
+          else if (p.tcd <= 0) { p.tcd = 2; A.UI.toast(A.t('toast_nursery_full')); }
+        }
+      }
+    }
+
+    // добычу нужно донести до камеры своего ресурса
+    if (P.carry && P.carry !== 'larva' && built(P.carry) && p.dcd <= 0) {
       const c = CH[P.carry], ex = (p.x - c.x) / (c.rx * 0.8), ey = (p.y - c.y) / (c.ry * 0.8);
       if (ex * ex + ey * ey < 1) {
         if (A.deliver(P.carry, 'player', p.x, p.y, true)) { P.carry = null; P.carrySub = null; }
@@ -94,7 +263,12 @@
       }
     }
 
-    if (Math.hypot(p.x - EXIT.x, p.y - EXIT.y) < EXIT.r * 0.55) In.exit();
+    if (Math.hypot(p.x - EXIT.x, p.y - EXIT.y) < EXIT.r * 0.55) {
+      if (P.carry === 'larva') {                                  // личинку нельзя вынести на поверхность
+        if (p.tcd <= 0) { p.tcd = 2.5; A.UI.toast(A.t('toast_larva_exit')); }
+        if (In.fits(p.x, p.y + 50, PR)) p.y += 50;
+      } else In.exit();
+    }
 
     // королева неспешно бродит по своей камере
     const q = In.queen, c = CH.queen;
@@ -213,32 +387,15 @@
       label(g, A.t('lbl_store', A.t('room_' + k), S.rooms[k], res, cap) + (b ? ' ⚒' : ''), c.x, c.y - c.ry - 22);
     });
 
-    // детская: личинки по числу ожидающих
+    // ясли: подстилки для личинок
     if (built('nursery')) {
-      const c = CH.nursery, R = A.mulberry(404);
-      for (let i = 0; i < 14; i++) {
-        const a = R() * TAU, r = 0.25 + R() * 0.5, lx = c.x + Math.cos(a) * c.rx * r, ly = c.y + Math.sin(a) * c.ry * r * 0.9;
-        g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(lx, ly + 2, 14, 6, 0, 0, TAU); g.fill();   // подстилки
-        const q = S.queue[i];
-        if (q) {
-          const pr = Math.max(0.25, Math.min(1, 1 - q.t / q.total)), sz = 8 + 9 * pr;
-          g.fillStyle = '#efe6c8'; g.beginPath(); g.ellipse(lx, ly, sz, sz * 0.55, 0.3, 0, TAU); g.fill();
-          g.strokeStyle = 'rgba(120,100,60,.45)'; g.lineWidth = 1;
-          for (let j = -1; j <= 1; j++) { g.beginPath(); g.moveTo(lx + j * sz * 0.4, ly - sz * 0.45); g.lineTo(lx + j * sz * 0.4, ly + sz * 0.45); g.stroke(); }
-        }
-      }
-      label(g, A.t('lbl_nursery', S.rooms.nursery, S.queue.length), c.x, c.y - c.ry - 22);
-    }
-
-    // казарма: лежанки для солдат
-    if (built('barracks')) {
-      const c = CH.barracks;
-      for (let i = 0; i < 8; i++) {
-        const col = i % 4, row = Math.floor(i / 4), mx = c.x - 105 + col * 70, my = c.y - 30 + row * 60;
-        g.fillStyle = '#5a3f24'; g.beginPath(); g.ellipse(mx, my, 28, 14, 0, 0, TAU); g.fill();
-        g.fillStyle = '#7a5a36'; g.beginPath(); g.ellipse(mx, my - 2, 22, 9, 0, 0, TAU); g.fill();
-      }
-      label(g, A.t('lbl_barracks', S.rooms.barracks), c.x, c.y - c.ry - 22);
+      const c = CH.nursery;
+      SLOTS.slice(0, A.nurseryLarvae()).forEach(function (sl) {
+        g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(sl.x, sl.y + 3, 30, 15, 0, 0, TAU); g.fill();
+        g.fillStyle = '#6a4b2a'; g.beginPath(); g.ellipse(sl.x, sl.y + 1, 25, 12, 0, 0, TAU); g.fill();
+      });
+      const cnt = S.larvae.filter(function (l) { return l.loc === 'nursery'; }).length;
+      label(g, A.t('lbl_nursery', S.rooms.nursery, cnt, A.nurseryLarvae(), Math.round((A.nurserySpeed() - 1) * 100)) + (S.build.nursery ? ' ⚒' : ''), c.x, c.y - c.ry - 22);
     }
 
     // королева и яйца
@@ -249,11 +406,27 @@
       g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(ex - 2, ey - 1.5, 3, 1.6, a, 0, TAU); g.fill();
     }
     if (In.queen) G.drawAnt(g, In.queen.x, In.queen.y, In.queen.ang, 1.0, 'queen', In.queen.anim, { still: !In.queen.moving });
-    label(g, A.t('lbl_queen'), qc.x, qc.y - qc.ry - 22);
+    label(g, A.t('lbl_queen', S.rooms.queen) + (S.build.queen ? ' ⚒' : ''), qc.x, qc.y - qc.ry - 22);
+
+    // личинки (на полу у королевы и в яслях)
+    for (const l of S.larvae) {
+      if (l.held) continue;
+      G.drawLarva(g, l.x, l.y, 1 - l.t / l.total, l.kind === 'soldier');
+    }
+
+    // муравьи внутри: новорождённые рабочие в комнате королевы, носильщики
+    for (const a of E.ants) {
+      if (a.loc !== 'in') continue;
+      G.drawAnt(g, a.ix, a.iy, a.iang, a.kind === 'soldier' ? 0.95 : 0.85, a.kind, a.anim, { carry: a.carry, sub: a.carrySub, still: !a.moving });
+    }
 
     // игрок
     const P = E.player;
-    G.drawAnt(g, p.x, p.y, p.ang, 0.85, 'worker', p.anim, { carry: P.carry, sub: P.carrySub, still: !p.moving });
+    G.drawAnt(g, p.x, p.y, p.ang, 0.85, 'worker', p.anim, { carry: P.carry, sub: P.carry === 'larva' ? (S.larvae.find(function (l) { return l.id === P.carrySub; }) || {}).kind : P.carrySub, still: !p.moving });
+    if (P.gnode && P.gather > 0) {                                  // полоска «взять личинку»
+      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(p.x - 12, p.y - 20, 24, 5);
+      g.fillStyle = '#ffd56b'; g.fillRect(p.x - 11, p.y - 19, 22 * Math.min(1, P.gather), 3);
+    }
 
     // надписи (+1 🍃)
     g.textAlign = 'center'; g.font = 'bold 14px system-ui, sans-serif';
@@ -281,7 +454,7 @@
     m.setTransform(k, 0, 0, k, w / 2 - (CAVE.x0 + CAVE.x1) / 2 * k, h / 2 - (CAVE.y0 + CAVE.y1) / 2 * k);
     m.lineCap = 'round'; m.strokeStyle = '#a07a4a'; m.fillStyle = '#a07a4a';
     m.lineWidth = SHAFT_W; m.beginPath(); m.moveTo(SHAFT[0], SHAFT[1]); m.lineTo(SHAFT[2], SHAFT[3]); m.stroke();
-    const col = { leaf: '#6fbf4a', mushroom: '#d9503f', nut: '#c08a50', nursery: '#e8dcb0', barracks: '#8c7c68', queen: '#b08a5a' };
+    const col = { leaf: '#6fbf4a', mushroom: '#d9503f', nut: '#c08a50', nursery: '#e8dcb0', queen: '#b08a5a' };
     ORDER.forEach(function (key) {
       if (!built(key)) return;
       const c = CH[key];

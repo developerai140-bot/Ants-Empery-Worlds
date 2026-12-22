@@ -1,0 +1,89 @@
+(function (A) {
+  'use strict';
+
+  // Журнал обновлений: показывается в Настройках. Новые версии добавляем сверху.
+  A.CHANGELOG = {
+    ru: [
+      { v: 'Alpha 0.5', date: '22.12.2026', items: [
+        'Журнал обновлений в настройках',
+        'Кнопка «Выбросить»: если взяли не тот ресурс или не ту личинку',
+        'На карте и миникарте теперь модельки ресурсов и существ (муравьи остались точками)',
+        'Бестиарий: у растений три раздела — Листья, Грибы, Орехи. Добавлены белый гриб, подосиновик и мухомор',
+        'Грибы бывают трёх видов с разным шансом появления и запасом',
+        'Комнаты Детская и Казарма удалены. Новые: Камера королевы (5 уровней) и Ясли (10 уровней)',
+        'Камера королевы определяет максимум рабочих и открывает солдат и их уровни',
+        'Личинки появляются у королевы. Рабочая вылупляется за 1 минуту, солдат за 2 минуты 30 секунд. В Яслях быстрее',
+        'Муравьи появляются в комнате королевы. Нераспределённые рабочие остаются там, солдаты сразу выходят охранять гнездо',
+        'Если рабочего сняли с ресурса, он бегает у гнезда на поверхности',
+        'Рабочие сами заносят добычу в гнездо, в камеру своего ресурса',
+        'Отдельное меню «Распределение рабочих» и окно «Муравьи» (нажмите на значок муравья вверху)',
+        'Рабочие добывают ресурсы и пока игра закрыта: чем больше рабочих на ресурсе, тем больше добыча',
+        'Существа убивают с одного удара и в погоне быстрее игрока на 10%',
+        'Все муравьи сброшены из-за обновления, остальной прогресс сохранён'
+      ] },
+      { v: 'Alpha 0.4', date: '', items: [
+        'Ресурсы в 3 раза крупнее, камни неправильной формы',
+        'Камеры хранения для листьев, грибов и орехов с уровнями',
+        'Можно зайти в муравейник и ходить по туннелям',
+        'Миникарта показывает участок вокруг игрока, по нажатию открывается полная карта',
+        'Распределение рабочих по ресурсам',
+        'Бестиарий с кликабельными картинками'
+      ] },
+      { v: 'Alpha 0.3', date: '', items: [
+        'Всего 4 ресурса на карте, каждый можно добыть 300–1000 раз',
+        'Листья трёх видов: сосна, берёза, клён',
+        'Остров окружён водой, водоёмы разной формы',
+        'Бестиарий, сохранение прогресса, код сохранения',
+        'Одно существо раз в 5 минут'
+      ] },
+      { v: 'Alpha 0.2', date: '', items: [
+        'Плавная ходьба, мир неквадратной формы',
+        'Анатомические модели рабочего, солдата и королевы',
+        'Ручной сбор: зажмите кнопку рядом с ресурсом',
+        'Полный экран и горизонтальный режим'
+      ] },
+      { v: 'Alpha 0.1', date: '', items: ['Первая версия: мир, муравейник, рабочие, солдаты, пауки, задания'] }
+    ],
+    en: [
+      { v: 'Alpha 0.5', date: '22.12.2026', items: [
+        'Update log in Settings',
+        'Drop button: for a wrong resource or a wrong larva',
+        'Resource and creature models on the map and minimap (ants stay dots)',
+        'Bestiary: plants have three sections: Leaves, Mushrooms, Nuts. Added porcini, birch bolete and fly agaric',
+        'Mushrooms come in three kinds with different chances and amounts',
+        'Nursery and Barracks rooms removed. New: Queen chamber (5 levels) and Crèche (10 levels)',
+        'The Queen chamber sets the worker limit and unlocks soldiers and their levels',
+        'Larvae appear at the queen. A worker hatches in 1 minute, a soldier in 2 min 30 s. Faster in the Crèche',
+        'Ants appear in the queen room. Unassigned workers stay there, soldiers go out to guard the nest',
+        'A worker taken off a resource runs around the nest on the surface',
+        'Workers carry loot into the anthill, to the chamber of their resource',
+        'Separate Worker assignment menu and an Ants window (tap the ant icon at the top)',
+        'Workers keep gathering while the game is closed: more workers on a resource, more loot',
+        'Creatures kill in one hit and chase 10% faster than the player',
+        'All ants were reset by this update, other progress is kept'
+      ] },
+      { v: 'Alpha 0.4', date: '', items: [
+        'Resources are 3x bigger, rocks are irregular',
+        'Storage chambers for leaves, mushrooms and nuts with levels',
+        'You can enter the anthill and walk its tunnels',
+        'Minimap shows the area around you, tap it for the full map',
+        'Worker assignment per resource',
+        'Bestiary with clickable pictures'
+      ] },
+      { v: 'Alpha 0.3', date: '', items: [
+        'Only 4 resources on the map, each can be gathered 300–1000 times',
+        'Three leaf kinds: pine, birch, maple',
+        'The island is surrounded by water, ponds have different shapes',
+        'Bestiary, progress saving, save code',
+        'One creature every 5 minutes'
+      ] },
+      { v: 'Alpha 0.2', date: '', items: [
+        'Smooth walking, non-square world',
+        'Anatomical models of worker, soldier and queen',
+        'Manual gathering: hold the button next to a resource',
+        'Fullscreen and landscape mode'
+      ] },
+      { v: 'Alpha 0.1', date: '', items: ['First version: world, anthill, workers, soldiers, spiders, quests'] }
+    ]
+  };
+})(window.AWE);

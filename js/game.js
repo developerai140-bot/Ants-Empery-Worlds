@@ -56,15 +56,15 @@
     return true;
   };
 
-  // ---- строительство камер хранения (время идёт по часам, поэтому продолжается и пока игра закрыта) ----
-  A.startBuild = function (type) {
-    const s = A.state, lv = s.rooms[type];
-    if (s.build[type] || lv >= C.MAX_LEVEL) return false;
-    const to = lv + 1, cost = A.storeCost(type, to);
+  // ---- строительство комнат (время идёт по часам, поэтому продолжается и пока игра закрыта) ----
+  A.startBuild = function (room) {
+    const s = A.state, lv = s.rooms[room];
+    if (s.build[room] || lv >= A.maxLv(room)) return false;
+    const to = lv + 1, cost = A.buildCost(room, to);
     if (!A.canAfford(cost)) { A.UI.toast(A.t('toast_nores')); return false; }
     A.pay(cost);
-    const sec = A.storeTime(type, to);
-    s.build[type] = { to: to, end: Date.now() + sec * 1000, total: sec };
+    const sec = A.buildTime(room, to);
+    s.build[room] = { to: to, end: Date.now() + sec * 1000, total: sec };
     A.Audio.click();
     A.Save.mark();
     return true;
@@ -72,15 +72,19 @@
 
   A.updateBuilds = function () {
     const s = A.state, now = Date.now();
-    A.STORES.forEach(function (t) {
+    A.ROOMS.forEach(function (t) {
       const b = s.build[t];
       if (!b || now < b.end) return;
       s.rooms[t] = b.to;
       s.build[t] = null;
+      if (t === 'queen') {                        // новые уровни солдат: подтягиваем уже живых
+        const hp = A.soldierHp(A.soldierLevel());
+        for (const a of A.Ent.ants) if (a.kind === 'soldier') { a.hp += hp - a.maxhp; a.maxhp = hp; }
+      }
       A.Audio.up();
       A.Save.mark();
       A.UI.toast(A.t('toast_built', A.t('room_' + t), b.to));
-      if (!s.flags.h4) { s.flags.h4 = true; A.UI.hint(A.t('hint4'), 12000); }
+      if (!s.flags.h4 && A.STORES.indexOf(t) >= 0) { s.flags.h4 = true; A.UI.hint(A.t('hint4'), 12000); }
     });
   };
 
@@ -93,35 +97,116 @@
     return out.join(' ') || ('0 ' + A.t('u_s'));
   };
 
-  // Прокачка детской и казармы — мгновенная, за ресурсы
-  A.upgradeRoom = function (room) {
-    const s = A.state, lv = s.rooms[room];
-    if (lv >= C.MAX_LEVEL) return false;
-    const cost = A.roomCost(room, lv);
-    if (!A.canAfford(cost)) { A.UI.toast(A.t('toast_nores')); return false; }
-    A.pay(cost);
-    s.rooms[room] = lv + 1;
-    if (room === 'barracks') {
-      const hp = A.soldierHp(lv + 1), diff = hp - A.soldierHp(lv);
-      for (const a of A.Ent.ants) if (a.kind === 'soldier') { a.maxhp = hp; a.hp += diff; }
-    }
-    A.Audio.up();
+  // ---- муравьи и личинки ----
+  A.count = function (kind) {
+    let n = 0;
+    for (const a of A.Ent.ants) if (a.kind === kind) n++;
+    return n;
+  };
+  A.larvaCount = function (kind) {
+    let n = 0;
+    for (const l of A.state.larvae) if (!kind || l.kind === kind) n++;
+    return n;
+  };
+  A.antCount = function () { return A.Ent.ants.length; };                // живые муравьи
+  A.antTotal = function () { return A.Ent.ants.length + A.state.larvae.length; };
+
+  // Заказ муравья: деньги списываются, у королевы появляется личинка
+  A.orderAnt = function (kind) {
+    const s = A.state, def = C.ANT[kind];
+    if (kind === 'soldier' && !A.soldierLevel()) { A.UI.toast(A.t('toast_soldier_locked')); return false; }
+    const cap = kind === 'worker' ? A.workerCap() : A.soldierCap();
+    if (A.count(kind) + A.larvaCount(kind) >= cap) { A.UI.toast(A.t(kind === 'worker' ? 'toast_workers_full' : 'toast_soldiers_full')); return false; }
+    if (!A.canAfford(def.cost)) { A.UI.toast(A.t('toast_nores')); return false; }
+    A.pay(def.cost);
+    const p = A.Inside.queenPoint();
+    s.larvae.push({ id: s.larvaId++, kind: kind, t: def.time, total: def.time, loc: 'floor', x: p.x, y: p.y, held: false });
+    A.Audio.click();
     A.Save.mark();
-    A.UI.toast(A.t('toast_up', A.t('room_' + room)));
+    A.UI.toast(A.t('toast_larva'));
+    if (!s.flags.h6) { s.flags.h6 = true; A.UI.hint(A.t('hint6'), 12000); }
     return true;
   };
 
-  A.antCount = function () { return A.Ent.ants.length + A.state.queue.length; };
+  // Скорость вылупления: в яслях быстрее, чем на полу у королевы
+  A.larvaRate = function (l) { return l.loc === 'nursery' ? A.nurserySpeed() : 1; };
 
-  A.orderAnt = function (kind) {
-    const s = A.state, def = C.ANT[kind];
-    if (A.antCount() >= A.nurseryCap(s.rooms.nursery)) { A.UI.toast(A.t('toast_nursery_full')); return false; }
-    if (!A.canAfford(def.cost)) { A.UI.toast(A.t('toast_nores')); return false; }
-    A.pay(def.cost);
-    s.queue.push({ kind: kind, t: def.time, total: def.time });
+  // Личинка вылупилась: муравей появляется в комнате королевы
+  A.hatch = function (l, silent) {
+    const i = A.state.larvae.indexOf(l);
+    if (i >= 0) A.state.larvae.splice(i, 1);
+    if (A.Ent.player.carry === 'larva' && A.Ent.player.carrySub === l.id) { A.Ent.player.carry = null; A.Ent.player.carrySub = null; }
+    const ant = A.Ent.spawnAnt(l.kind, 'queen');
+    if (!silent) {
+      A.Audio.spawn();
+      A.fx(ant.ix, ant.iy - 20, '🐜', '#fff', true);
+      A.UI.toast(A.t(l.kind === 'worker' ? 'toast_born_worker' : 'toast_born_soldier'));
+    }
+    A.Save.mark();
+  };
+
+  A.updateLarvae = function (dt) {
+    const arr = A.state.larvae.slice();
+    for (const l of arr) {
+      l.t -= dt * A.larvaRate(l);
+      if (l.t <= 0) A.hatch(l);
+    }
+  };
+
+  // Выбросить то, что несёшь (личинку — на пол, ресурс — насовсем)
+  A.dropCarry = function () {
+    const P = A.Ent.player;
+    if (!P.carry) return;
+    if (P.carry === 'larva') A.Inside.dropLarva();
+    else {
+      const inn = A.inside, p = inn ? A.Ent.inner : P;
+      A.fx(p.x, p.y - 14, '🗑️', '#fff', inn);
+      P.carry = null; P.carrySub = null;
+    }
     A.Audio.click();
     A.Save.mark();
-    return true;
+  };
+
+  // ---- добыча, пока игра закрыта или свёрнута ----
+  // Результат зависит от числа рабочих и от того, сколько из них отправлено на конкретный ресурс
+  A.afk = function (sec) {
+    const s = A.state, W = A.World, E = A.Ent;
+    sec = Math.min(sec, C.AFK.maxSec);
+    if (!(sec >= 5)) return null;
+    const rep = { sec: sec, got: { leaf: 0, mushroom: 0, nut: 0 }, born: 0 };
+
+    const workersBefore = A.count('worker');       // отправлять на добычу можно только тех, кто уже есть
+
+    // личинки вылупляются
+    for (const l of s.larvae.slice()) {
+      l.t -= sec * A.larvaRate(l);
+      if (l.t <= 0) { A.hatch(l, true); rep.born++; }
+    }
+
+    // добыча: только распределённые рабочие, которые уже были до этого
+    let free = workersBefore;
+    ['leaf', 'mushroom', 'nut'].forEach(function (t) {
+      const w = Math.min(s.alloc[t], free);
+      free -= w;
+      if (w <= 0) return;
+      let n = Math.floor(w * sec * C.AFK.rate);
+      n = Math.min(n, Math.max(0, A.storeCap(t) - s.res[t]));
+      let left = 0;
+      for (const nd of W.nodes) if (nd.type === t) left += nd.amount;
+      n = Math.min(n, left);
+      if (n <= 0) return;
+      let need = n;
+      for (const nd of W.nodes.slice()) {
+        if (nd.type !== t || need <= 0) continue;
+        const take = Math.min(nd.amount, need);
+        nd.amount -= take; need -= take;
+        if (nd.amount <= 0) W.removeNode(nd);
+      }
+      s.res[t] += n; s.stats[t] += n; rep.got[t] += n;
+    });
+    W.fill();
+    A.Save.mark();
+    return rep;
   };
 
   A.questProgress = function (q) {

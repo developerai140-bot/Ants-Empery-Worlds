@@ -9,17 +9,26 @@
   let sheet, body, title, backdrop, toasts, hintEl;
   const hudCache = {};
 
-  // Что показывает бестиарий: растения (виды листьев) и существа (паук)
+  // Что показывает бестиарий. Растения: Листья, Грибы, Орехи. Существа: паук
   const BEST = {
-    plants: [
+    leaves: [
       { id: 'pine', kind: 'leaf:pine', leaf: 'pine' },
       { id: 'birch', kind: 'leaf:birch', leaf: 'birch' },
       { id: 'maple', kind: 'leaf:maple', leaf: 'maple' }
+    ],
+    mushrooms: [
+      { id: 'boletus', kind: 'mushroom:boletus', mush: 'boletus' },
+      { id: 'leccinum', kind: 'mushroom:leccinum', mush: 'leccinum' },
+      { id: 'amanita', kind: 'mushroom:amanita', mush: 'amanita' }
+    ],
+    nuts: [
+      { id: 'nut', kind: 'nut', amount: 'nut' }
     ],
     creatures: [
       { id: 'spider', kind: 'spider' }
     ]
   };
+  function bestList() { return (UI.bestTab || 'plants') === 'creatures' ? BEST.creatures : BEST[UI.bestSub || 'leaves']; }
 
   function setText(id, v) {
     if (hudCache[id] === v) return;
@@ -35,6 +44,13 @@
     }).join('');
   }
 
+  // Что даёт уровень lv комнаты t (текст)
+  function gives(t, lv) {
+    if (A.STORES.indexOf(t) >= 0) return A.t('g_store', A.storeCap(t, lv));
+    if (t === 'queen') { const sl = A.soldierLevel(lv); return A.t(sl ? 'g_queen_s' : 'g_queen', A.workerCap(lv), sl); }
+    return A.t('g_nursery', A.nurseryLarvae(lv), Math.round((A.nurserySpeed(lv) - 1) * 100));
+  }
+
   function rewardHTML(r) {
     return Object.keys(r).map(function (k) { return '<span class="chip gain">+' + r[k] + A.ICON[k] + '</span>'; }).join('');
   }
@@ -42,54 +58,55 @@
   // ---------- построение панелей (один раз при открытии) ----------
   const builders = {
     colony: function () {
-      let h = '';
-      A.STORES.forEach(function (t) {
-        h += '<div class="card">' +
+      return A.ROOMS.map(function (t) {
+        return '<div class="card">' +
           '<div class="card-h"><b>' + A.t('room_' + t) + '</b><span class="lv" id="lv-' + t + '"></span></div>' +
           '<p id="eff-' + t + '"></p><div class="bar" id="bbw-' + t + '"><i id="bb-' + t + '"></i></div>' +
           '<div class="row"><span class="costs" id="cost-' + t + '"></span>' +
           '<button class="btn" id="btn-' + t + '" data-act="build" data-arg="' + t + '"></button></div></div>';
-      });
-      ['nursery', 'barracks'].forEach(function (r) {
-        h += '<div class="card">' +
-          '<div class="card-h"><b>' + A.t('room_' + r) + '</b><span class="lv" id="lv-' + r + '"></span></div>' +
-          '<p id="eff-' + r + '"></p>' +
-          '<div class="row"><span class="costs" id="cost-' + r + '"></span>' +
-          '<button class="btn" id="btn-' + r + '" data-act="upgrade" data-arg="' + r + '">' + A.t('upgrade') + '</button></div></div>';
-      });
-      return h;
+      }).join('');
     },
     army: function () {
-      let h = '<p class="cap" id="army-cap"></p>';
-      h += '<div class="card"><div class="prev"><canvas class="ant-prev" data-kind="queen" width="240" height="144"></canvas>' +
-        '<div><div class="card-h"><b>' + A.t('queen') + '</b></div><p>' + A.t('queen_d') + '</p></div></div></div>';
+      let h = '<p class="cap">' + A.t('army_info') + '</p>';
       ['worker', 'soldier'].forEach(function (k) {
         h += '<div class="card"><div class="prev"><canvas class="ant-prev" data-kind="' + k + '" width="240" height="144"></canvas>' +
           '<div><div class="card-h"><b>' + A.t(k + 's') + '</b><span class="lv" id="n-' + k + '"></span></div><p>' + A.t(k + 's_d') + '</p></div></div>' +
+          '<p class="note" id="note-' + k + '"></p>' +
           '<div class="row"><span class="costs" id="acost-' + k + '"></span>' +
           '<button class="btn" id="abtn-' + k + '" data-act="order" data-arg="' + k + '">' + A.t('make_' + k) + '</button></div>' +
           '</div>';
       });
-      h += '<div class="card"><div class="card-h"><b>' + A.t('al_title') + '</b><span class="lv" id="al-free"></span></div><p>' + A.t('al_info') + '</p>';
+      return h;
+    },
+    alloc: function () {
+      let h = '<div class="card"><div class="card-h"><b>' + A.t('al_title') + '</b><span class="lv" id="al-free"></span></div><p>' + A.t('al_info') + '</p>';
       ['leaf', 'mushroom', 'nut'].forEach(function (t) {
         h += '<div class="row alrow"><div class="al-name">' + A.ICON[t] + ' ' + A.t('al_' + t) + '<small id="aln-' + t + '"></small></div>' +
           '<div class="stepper"><button class="btn sm" id="alm-' + t + '" data-act="alloc" data-arg="' + t + ':-1">−</button>' +
           '<b id="al-' + t + '">0</b>' +
           '<button class="btn sm" id="alp-' + t + '" data-act="alloc" data-arg="' + t + ':1">+</button></div></div>';
       });
-      h += '</div>';
-      h += '<div class="card"><div class="card-h"><b>' + A.t('queue_title') + '</b></div><div id="queue"></div></div>';
-      return h;
+      return h + '</div><p class="cap">' + A.t('al_afk') + '</p>';
+    },
+    ants: function () { return '<div class="card" id="ants-card"></div><p class="cap">' + A.t('ants_info') + '</p>'; },
+    changelog: function () {
+      return (A.CHANGELOG[A.lang] || A.CHANGELOG.ru).map(function (e) {
+        return '<div class="card"><div class="card-h"><b>' + e.v + '</b><span class="lv">' + (e.date || '') + '</span></div><ul class="log">' +
+          e.items.map(function (i) { return '<li>' + i + '</li>'; }).join('') + '</ul></div>';
+      }).join('');
     },
     bestiary: function () {
-      const tab = UI.bestTab || 'plants';
-      const sel = UI.bestSel && BEST[tab].find(function (x) { return x.id === UI.bestSel; });
+      const tab = UI.bestTab || 'plants', list = bestList();
+      const sel = UI.bestSel && list.find(function (x) { return x.id === UI.bestSel; });
       if (sel) {                                    // подробная карточка
         let stat = '';
         if (sel.leaf) {
           const l = C.LEAVES.find(function (x) { return x.id === sel.leaf; });
           stat = A.t('b_stats_leaf', Math.round(l.chance * 100), l.min, l.max);
-        }
+        } else if (sel.mush) {
+          const m = C.MUSHROOMS.find(function (x) { return x.id === sel.mush; });
+          stat = A.t('b_stats_leaf', Math.round(m.chance * 100), m.min, m.max);
+        } else if (sel.amount) stat = A.t('b_stats_one', C.AMOUNT[sel.amount][0], C.AMOUNT[sel.amount][1]);
         return '<button class="btn ghost back" data-act="bback">← ' + A.t('back') + '</button>' +
           '<div class="card"><canvas class="ant-prev big" data-kind="' + sel.kind + '" data-mul="2" width="480" height="288"></canvas>' +
           '<div class="card-h" style="margin-top:10px"><b>' + A.t('b_' + sel.id + '_name') + '</b></div>' +
@@ -99,8 +116,14 @@
       let h = '<div class="seg tabs">' +
         '<button class="btn' + (tab === 'plants' ? ' active' : '') + '" data-act="btab" data-arg="plants">' + A.t('plants') + '</button>' +
         '<button class="btn' + (tab === 'creatures' ? ' active' : '') + '" data-act="btab" data-arg="creatures">' + A.t('creatures') + '</button></div>';
+      if (tab === 'plants') {                       // подразделы растений
+        const sub = UI.bestSub || 'leaves';
+        h += '<div class="seg subtabs">' + ['leaves', 'mushrooms', 'nuts'].map(function (k) {
+          return '<button class="btn' + (sub === k ? ' active' : '') + '" data-act="bsub" data-arg="' + k + '">' + A.t('sub_' + k) + '</button>';
+        }).join('') + '</div>';
+      }
       h += '<div class="grid">';
-      BEST[tab].forEach(function (e) {              // только картинка и название: подробности по нажатию
+      list.forEach(function (e) {                   // только картинка и название: подробности по нажатию
         h += '<button class="tile" data-act="bopen" data-arg="' + e.id + '" aria-label="' + A.t('b_' + e.id + '_name') + '">' +
           '<canvas data-kind="' + e.kind + '" width="240" height="144"></canvas><span>' + A.t('b_' + e.id + '_name') + '</span></button>';
       });
@@ -117,7 +140,8 @@
       }).join('');
     },
     settings: function () {
-      return '<div class="card"><div class="card-h"><b>' + A.t('lang') + '</b></div>' +
+      return '<div class="card"><div class="row"><b>' + A.t('changelog') + '</b><button class="btn" data-act="openlog">' + A.t('open') + '<span class="newdot" id="log-new"></span></button></div></div>' +
+        '<div class="card"><div class="card-h"><b>' + A.t('lang') + '</b></div>' +
         '<div class="seg"><button class="btn" id="lang-ru" data-act="lang" data-arg="ru">Русский</button>' +
         '<button class="btn" id="lang-en" data-act="lang" data-arg="en">English</button></div></div>' +
         '<div class="card"><div class="row"><b>' + A.t('sound') + '</b><button class="btn tg" id="tg-sound" data-act="sound"></button></div></div>' +
@@ -142,50 +166,42 @@
   const refreshers = {
     colony: function () {
       const s = A.state;
-      A.STORES.forEach(function (t) {
-        const lv = s.rooms[t], b = s.build[t], max = lv >= C.MAX_LEVEL, cap = A.storeCap(t);
+      A.ROOMS.forEach(function (t) {
+        const lv = s.rooms[t], b = s.build[t], max = lv >= A.maxLv(t), store = A.STORES.indexOf(t) >= 0;
         setTxt('lv-' + t, lv ? A.t('level', lv) : A.t('st_none'));
-        let html = lv ? A.t('st_stored', s.res[t], cap) + '<br>' : '';
+        let html = '';
+        if (lv) html += (store ? A.t('st_stored', s.res[t], A.storeCap(t)) : A.t('st_now', gives(t, lv))) + '<br>';
         let pct = 0;
         if (b) {
           const left = (b.end - Date.now()) / 1000;
           pct = Math.max(0, Math.min(100, (1 - left / b.total) * 100));
           html += A.t('st_building', b.to, A.fmtTime(left));
         } else if (max) html += A.t('maxlvl');
-        else if (lv) html += A.t('st_next', lv + 1, A.storeCap(t, lv + 1), cap, A.fmtTime(A.storeTime(t, lv + 1)));
-        else html += A.t('st_next0', A.storeCap(t, 1), A.fmtTime(A.storeTime(t, 1)));
+        else if (lv) html += A.t('st_next', lv + 1, gives(t, lv + 1), A.fmtTime(A.buildTime(t, lv + 1)));
+        else html += A.t('st_next0', gives(t, 1), A.fmtTime(A.buildTime(t, 1)));
         setHTML('eff-' + t, html);
         $('bbw-' + t).style.display = b ? '' : 'none';
         $('bb-' + t).style.width = pct.toFixed(1) + '%';
-        const next = max ? null : A.storeCost(t, lv + 1);
+        const next = max ? null : A.buildCost(t, lv + 1);
         setHTML('cost-' + t, b || max ? '' : costHTML(next));
         setTxt('btn-' + t, b ? A.t('building') : max ? A.t('maxlvl') : A.t(lv ? 'upgrade' : 'build'));
         setDisabled('btn-' + t, !!b || max || !A.canAfford(next || {}));
       });
-      ['nursery', 'barracks'].forEach(function (r) {
-        const lv = s.rooms[r], max = lv >= C.MAX_LEVEL;
-        setTxt('lv-' + r, A.t('level', lv));
-        let eff;
-        if (r === 'nursery') eff = max ? A.t('eff_nursery_max', A.nurseryCap(lv)) : A.t('eff_nursery', A.nurseryCap(lv), A.nurseryCap(lv + 1));
-        else eff = max ? A.t('eff_barracks_max', A.soldierDmg(lv), A.soldierHp(lv)) : A.t('eff_barracks', A.soldierDmg(lv), A.soldierDmg(lv + 1), A.soldierHp(lv), A.soldierHp(lv + 1));
-        setTxt('eff-' + r, eff);
-        setHTML('cost-' + r, max ? '<span class="chip">' + A.t('maxlvl') + '</span>' : costHTML(A.roomCost(r, lv)));
-        setDisabled('btn-' + r, max || !A.canAfford(A.roomCost(r, lv)));
-      });
     },
     army: function () {
-      const s = A.state;
-      let w = 0, so = 0;
-      A.Ent.ants.forEach(function (a) { if (a.kind === 'soldier') so++; else w++; });
-      setTxt('army-cap', A.t('ants_cap', A.antCount(), A.nurseryCap(s.rooms.nursery)));
-      setTxt('n-worker', w);
-      setTxt('n-soldier', so);
-      const full = A.antCount() >= A.nurseryCap(s.rooms.nursery);
       ['worker', 'soldier'].forEach(function (k) {
+        const cap = k === 'worker' ? A.workerCap() : A.soldierCap();
+        const have = A.count(k), lar = A.larvaCount(k);
+        const locked = k === 'soldier' && !A.soldierLevel();
+        setTxt('n-' + k, locked ? '🔒' : have + (lar ? ' (+' + lar + ')' : '') + ' / ' + cap);
+        setTxt('note-' + k, locked ? A.t('soldier_locked') : (have + lar >= cap ? A.t('army_full') : ''));
         setHTML('acost-' + k, costHTML(C.ANT[k].cost));
-        setDisabled('abtn-' + k, full || !A.canAfford(C.ANT[k].cost));
+        setDisabled('abtn-' + k, locked || have + lar >= cap || !A.canAfford(C.ANT[k].cost));
       });
-      const al = s.alloc, sum = al.leaf + al.mushroom + al.nut, free = Math.max(0, w - sum);
+    },
+    alloc: function () {
+      const al = A.state.alloc, w = A.count('worker');
+      const sum = al.leaf + al.mushroom + al.nut, free = Math.max(0, w - sum);
       setTxt('al-free', A.t('al_free', free));
       ['leaf', 'mushroom', 'nut'].forEach(function (t) {
         setTxt('al-' + t, al[t]);
@@ -193,14 +209,21 @@
         setDisabled('alp-' + t, free <= 0);
         setTxt('aln-' + t, !A.storeCap(t) ? A.t('al_nostore') : (A.storeFree(t) ? '' : A.t('al_full')));
       });
-      const q = $('queue');
-      if (q) {
-        q.innerHTML = s.queue.length ? s.queue.map(function (it) {
-          const p = Math.max(0, Math.min(1, 1 - it.t / it.total));
-          return '<div class="qrow"><span>' + A.t('larva_' + it.kind) + '</span><div class="bar"><i style="width:' + Math.round(p * 100) + '%"></i></div></div>';
-        }).join('') : '<p class="cap">' + A.t('queue_empty') + '</p>';
-      }
     },
+    ants: function () {
+      const s = A.state, w = A.count('worker'), so = A.count('soldier');
+      const al = s.alloc, assigned = Math.min(w, al.leaf + al.mushroom + al.nut);
+      let waiting = 0;
+      A.Ent.ants.forEach(function (a) { if (a.kind === 'worker' && a.loc === 'in' && a.home === 'q') waiting++; });
+      const nl = s.larvae.filter(function (l) { return l.loc === 'nursery'; }).length;
+      function row(label, val, sub) { return '<div class="stat-row"><span>' + label + (sub ? '<small>' + sub + '</small>' : '') + '</span><b>' + val + '</b></div>'; }
+      setHTML('ants-card',
+        row(A.t('ants_total'), w + so) +
+        row(A.t('workers'), w + ' / ' + A.workerCap(), A.t('ants_assigned', assigned, waiting)) +
+        row(A.t('soldiers'), A.soldierLevel() ? so + ' / ' + A.soldierCap() : '🔒', A.soldierLevel() ? A.t('ants_slevel', A.soldierLevel()) : A.t('soldier_locked')) +
+        row(A.t('ants_larvae'), s.larvae.length, A.t('ants_nursery', nl, A.nurseryLarvae())));
+    },
+    changelog: function () { /* статичная страница */ },
     quests: function () {
       C.QUESTS.forEach(function (q) {
         const pr = Math.min(q.target, A.questProgress(q));
@@ -230,23 +253,25 @@
       $('tg-sound').classList.toggle('active', st.sound);
       $('tg-music').classList.toggle('active', st.music);
       setTxt('btn-reset', A.t(UI.resetArmed ? 'reset_confirm' : 'reset'));
+      const ln = $('log-new'); if (ln) ln.style.display = A.state.seenLog !== A.VERSION ? '' : 'none';
     }
   };
 
   // ---------- действия кнопок ----------
   const actions = {
-    upgrade: function (r) { A.upgradeRoom(r); },
     build: function (t) { A.startBuild(t); },
     alloc: function (arg) {
       const part = arg.split(':'), t = part[0], d = parseInt(part[1], 10), al = A.state.alloc;
       let w = 0;
-      A.Ent.ants.forEach(function (a) { if (a.kind === 'worker') w++; });
+      w = A.count('worker');
       const sum = al.leaf + al.mushroom + al.nut;
       if (d > 0) { if (sum >= w) return; al[t]++; } else if (al[t] > 0) al[t]--;
       A.Ent.assignJobs();
       A.Save.mark();
       A.Audio.click();
     },
+    bsub: function (k) { UI.bestSub = k; UI.bestSel = null; UI.openSheet('bestiary', true); },
+    openlog: function () { UI.openSheet('changelog'); },
     bopen: function (id) { UI.bestSel = id; UI.openSheet('bestiary', true); },
     bback: function () { UI.bestSel = null; UI.openSheet('bestiary', true); },
     order: function (k) { A.orderAnt(k); },
@@ -296,7 +321,7 @@
     $('btn-play').textContent = A.t(A.Save.has() ? 'continue' : 'play');
     $('btn-new').textContent = A.t(UI.newArmed ? 'reset_confirm' : 'newgame');
     $('ver').textContent = A.t('version', A.VERSION);
-    const names = { colony: 'colony', army: 'army', bestiary: 'bestiary', quests: 'quests', settings: 'settings' };
+    const names = { colony: 'colony', army: 'army', alloc: 'alloc', ants: 'ants', bestiary: 'bestiary', quests: 'quests', settings: 'settings', changelog: 'changelog' };
     document.querySelectorAll('[data-open]').forEach(function (b) { b.setAttribute('aria-label', A.t(names[b.dataset.open])); });
     $('btn-gather').setAttribute('aria-label', A.t('gather_btn'));
   };
@@ -306,6 +331,7 @@
     UI.current = name;
     UI.resetArmed = false;
     title.textContent = A.t(name);
+    if (name === 'changelog') { A.state.seenLog = A.VERSION; A.Save.mark(); UI.syncLogDot(); }
     body.innerHTML = builders[name]();
     body.scrollTop = 0;
     refreshers[name]();
@@ -335,7 +361,8 @@
       const cap = A.storeCap(t);
       setText('r-' + t, cap ? s.res[t] + '/' + cap : '—');      // «—»: камера хранения ещё не построена
     });
-    setText('r-ants', A.antCount() + '/' + A.nurseryCap(s.rooms.nursery));
+    setText('r-ants', String(A.antCount()));
+    UI.syncLogDot();
     setText('r-clock', A.inside ? '⛏️' : (A.night > 0.5 ? '🌙' : '☀️'));
   };
 
@@ -365,6 +392,25 @@
   UI.closeMap = function () {
     UI.mapOpen = false;
     $('bigmap').classList.add('hidden');
+  };
+
+  // Красная точка у «Настроек», пока игрок не открыл журнал новой версии
+  let dotState = null;
+  UI.syncLogDot = function () {
+    const v = A.state.seenLog !== A.VERSION;
+    if (v === dotState) return;
+    dotState = v;
+    const b = document.querySelector('[data-open=settings]');
+    if (b) b.classList.toggle('dot', v);
+    const n = $('log-new'); if (n) n.style.display = v ? '' : 'none';
+  };
+
+  // Кнопка «Выбросить» видна, пока что-то несёшь
+  let dropVis = null;
+  UI.setDropVisible = function (v) {
+    if (dropVis === v) return;
+    dropVis = v;
+    $('btn-drop').classList.toggle('off', !v);
   };
 
   // Кнопка «Собирать» видна только пока игрок касается хитбокса ресурса

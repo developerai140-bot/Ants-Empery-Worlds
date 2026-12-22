@@ -11,19 +11,20 @@
 
   function defaults() {
     return {
-      v: 4,
+      v: 5,
       res: { leaf: 0, nut: 0, mushroom: 0 },
-      rooms: { leaf: 0, mushroom: 0, nut: 0, nursery: 1, barracks: 1 },
-      build: { leaf: null, mushroom: null, nut: null },   // идёт строительство: { to, end, total }
+      rooms: { leaf: 0, mushroom: 0, nut: 0, queen: 1, nursery: 0 },
+      build: { leaf: null, mushroom: null, nut: null, queen: null, nursery: null },   // идёт строительство: { to, end, total }
       alloc: { leaf: 0, mushroom: 0, nut: 0 },            // сколько рабочих отправлено на каждый ресурс
-      queue: [],
+      larvae: [],        // личинки: { id, kind, t, total, loc: 'floor'|'nursery', x, y }
+      larvaId: 1,
+      ants: [],          // муравьи: { k: 'worker'|'soldier', h: 'q' (комната королевы) | 's' (поверхность) }
+      seenLog: '',       // версия, журнал которой игрок уже открывал
       stats: { leaf: 0, nut: 0, mushroom: 0, kills: 0, deaths: 0 },
       claimed: {},
       time: 0,
       rally: false,
       flags: {},
-      workers: 0,
-      soldiers: 0,
       spiderT: 300,      // секунд до возможного появления следующего существа
       spider: null,      // живое существо {x, y, hp}
       player: null,      // положение и состояние игрока
@@ -50,8 +51,26 @@
     } catch (e) { return null; }
   }
 
+  // Обновление 0.5: обнуляем только муравьёв (и старые комнаты), остальной прогресс остаётся
+  function migrate(d) {
+    if (d.v < 5) {
+      d.ants = []; d.larvae = []; d.larvaId = 1;
+      d.alloc = { leaf: 0, mushroom: 0, nut: 0 };
+      d.rooms.queen = 1; d.rooms.nursery = 0; delete d.rooms.barracks; delete d.rooms.storage;
+      d.build.queen = null; d.build.nursery = null;
+      delete d.queue; delete d.workers; delete d.soldiers;
+      d.v = 5;
+    }
+    return d;
+  }
+
   function clean(d) {
-    if (!Array.isArray(d.queue)) d.queue = [];
+    migrate(d);
+    if (!Array.isArray(d.larvae)) d.larvae = [];
+    if (!Array.isArray(d.ants)) d.ants = [];
+    d.rooms.queen = Math.max(1, Math.min(5, d.rooms.queen | 0));
+    d.rooms.nursery = Math.max(0, Math.min(10, d.rooms.nursery | 0));
+    ['queen', 'nursery'].forEach(function (k) { const b = d.build[k]; if (b && !(b.to > 0 && b.end > 0 && b.total > 0)) d.build[k] = null; });
     ['leaf', 'nut', 'mushroom'].forEach(function (k) {
       d.res[k] = Math.max(0, d.res[k] | 0);
       d.rooms[k] = Math.max(0, Math.min(10, d.rooms[k] | 0));
@@ -77,7 +96,7 @@
         try { localStorage.removeItem(k); } catch (e) { /* ignore */ }
       });
       const saved = read(KEY) || read(BAK);       // если основная запись повреждена — берём копию
-      if (saved && saved.v >= 4) merge(d, saved);
+      if (saved && saved.v >= 4) merge(d, saved);          // v4 (Alpha 0.4) переносим: сбрасываются только муравьи
       return clean(d);
     },
 
@@ -85,12 +104,13 @@
     save: function () {
       const s = A.state;
       if (!s || !A.started) return false;
-      let w = 0, so = 0;
-      for (const a of A.Ent.ants) { if (a.kind === 'soldier') so++; else w++; }
-      s.workers = w; s.soldiers = so;
+      s.ants = A.Ent.ants.map(function (a) { return { k: a.kind, h: a.home }; });
+      // личинку в руках кладём на пол: в сохранении её никто не несёт
+      if (A.Ent.player.carry === 'larva') { const lv = s.larvae.find(function (l) { return l.id === A.Ent.player.carrySub; }); if (lv) lv.held = false; }
       const P = A.Ent.player;
       const N = A.C.NEST, ins = A.inside;     // внутри муравейника сохраняем положение у входа
-      s.player = { x: Math.round(ins ? N.x + 70 : P.x), y: Math.round(ins ? N.y : P.y), hp: Math.round(P.hp), carry: P.carry, carrySub: P.carrySub };
+      const lc = P.carry === 'larva';
+      s.player = { x: Math.round(ins ? N.x + 70 : P.x), y: Math.round(ins ? N.y : P.y), hp: Math.round(P.hp), carry: lc ? null : P.carry, carrySub: lc ? null : P.carrySub };
       s.nodes = A.World.nodes.map(function (n) {
         return { type: n.type, sub: n.sub, x: Math.round(n.x), y: Math.round(n.y), amount: n.amount, max: n.max };
       });

@@ -19,13 +19,14 @@
     <div class="pill"><span class="ic">🍃</span><b id="r-leaf">0</b></div>
     <div class="pill"><span class="ic">🌰</span><b id="r-nut">0</b></div>
     <div class="pill"><span class="ic">🍄</span><b id="r-mushroom">0</b></div>
-    <div class="pill"><span class="ic">🐜</span><b id="r-ants">0</b></div>
+    <div class="pill tap" data-open="ants" aria-label="Ants"><span class="ic">🐜</span><b id="r-ants">0</b></div>
     <div class="pill small"><span id="r-clock">☀️</span></div>
   </div>
 
   <div id="menu">
     <button class="round" data-open="colony" aria-label="Colony">🏠</button>
     <button class="round" data-open="army" aria-label="Army">🛡️</button>
+    <button class="round" data-open="alloc" aria-label="Assignment">🧭</button>
     <button class="round" data-open="bestiary" aria-label="Bestiary">📖</button>
     <button class="round" data-open="quests" aria-label="Quests">📜</button>
     <button class="round" data-open="settings" aria-label="Settings">⚙️</button>
@@ -40,6 +41,9 @@
 
   <button id="btn-rally" class="act small" aria-label="Rally">
     <svg viewBox="0 0 24 24"><path d="M6 21V3M6 4h12l-3.5 4L18 12H6"/></svg>
+  </button>
+  <button id="btn-drop" class="act off" aria-label="Drop">
+    <svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>
   </button>
   <button id="btn-gather" class="act off" aria-label="Gather">
     <svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M5 19h14"/></svg>
@@ -73,6 +77,7 @@
 
 <script src="js/config.js"></script>
 <script src="js/i18n.js"></script>
+<script src="js/changelog.js"></script>
 <script src="js/save.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/display.js"></script>
