@@ -21,18 +21,22 @@
     <div class="pill"><span class="ic">🍄</span><b id="r-mushroom">0</b></div>
     <div class="pill tap" data-open="ants" aria-label="Ants"><span class="ic">🐜</span><b id="r-ants">0</b></div>
     <div class="pill small"><span id="r-clock">☀️</span></div>
+    <div class="pill tap" id="pill-creature" data-open="bestiary" aria-label="Creature"><span class="ic" id="cr-ic">🕷️</span><b id="cr-txt"></b></div>
   </div>
 
   <div id="menu">
-    <button class="round" data-open="colony" aria-label="Colony">🏠</button>
     <button class="round" data-open="army" aria-label="Army">🛡️</button>
     <button class="round" data-open="alloc" aria-label="Assignment">🧭</button>
     <button class="round" data-open="bestiary" aria-label="Bestiary">📖</button>
     <button class="round" data-open="quests" aria-label="Quests">📜</button>
-    <button class="round" data-open="settings" aria-label="Settings">⚙️</button>
   </div>
 
   <canvas id="mini" aria-label="Map"></canvas>
+  <button id="btn-settings" class="round" data-open="settings" aria-label="Settings">⚙️</button>
+  <div id="zoom">
+    <button id="zoom-in" class="round sm" aria-label="Zoom in">＋</button>
+    <button id="zoom-out" class="round sm" aria-label="Zoom out">－</button>
+  </div>
 
   <div id="toasts"></div>
   <div id="hint"></div>
@@ -41,6 +45,9 @@
 
   <button id="btn-rally" class="act small" aria-label="Rally">
     <svg viewBox="0 0 24 24"><path d="M6 21V3M6 4h12l-3.5 4L18 12H6"/></svg>
+  </button>
+  <button id="btn-queen" class="act off" aria-label="Rooms">
+    <svg viewBox="0 0 24 24"><path d="M3 9l4 3 5-7 5 7 4-3-2 10H5zM6 21h12"/></svg>
   </button>
   <button id="btn-drop" class="act off" aria-label="Drop">
     <svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>
@@ -66,11 +73,22 @@
 
 <div id="title">
   <div class="t-wrap">
-    <h1>ANTS WORLD<br>EMPERY</h1>
+    <div class="t-ants" aria-hidden="true"><span>🐜</span><span>🐜</span><span>🐜</span></div>
+    <h1>ANTS WORLD <br><em>EMPERY</em></h1>
     <p id="tagline"></p>
     <button id="btn-play" class="btn big"></button>
     <button id="btn-new" class="btn ghost hidden"></button>
     <div class="ver" id="ver"></div>
+  </div>
+</div>
+
+<div id="loading" class="hidden">
+  <div class="ld-wrap">
+    <div class="ld-logo">ANTS WORLD <em>EMPERY</em></div>
+    <div class="ld-trail"><span>🐜</span></div>
+    <div class="ld-bar"><i id="ld-bar"></i></div>
+    <div id="ld-text"></div>
+    <div id="ld-tip"></div>
   </div>
 </div>
 </div>
@@ -85,6 +103,8 @@
 <script src="js/world.js"></script>
 <script src="js/game.js"></script>
 <script src="js/entities.js"></script>
+<script src="js/red.js"></script>
+<script src="js/weather.js"></script>
 <script src="js/render.js"></script>
 <script src="js/inside.js"></script>
 <script src="js/ui.js"></script>

@@ -11,7 +11,7 @@
 
   function defaults() {
     return {
-      v: 5,
+      v: 6,
       res: { leaf: 0, nut: 0, mushroom: 0 },
       rooms: { leaf: 0, mushroom: 0, nut: 0, queen: 1, nursery: 0 },
       build: { leaf: null, mushroom: null, nut: null, queen: null, nursery: null },   // идёт строительство: { to, end, total }
@@ -25,12 +25,13 @@
       time: 0,
       rally: false,
       flags: {},
-      spiderT: 300,      // секунд до возможного появления следующего существа
-      spider: null,      // живое существо {x, y, hp}
+      creature: null,    // живое существо { type, x, y, hp }
+      creatureEnd: 0,    // когда (мс) появится следующее существо; 0 — сразу
+      red: { alive: true, end: 0 },   // колония красных муравьёв: жива или когда возродится (мс)
       player: null,      // положение и состояние игрока
       nodes: null,       // ресурсы на карте
       savedAt: 0,
-      settings: { lang: guessLang(), sound: true, music: true, fullscreen: true }
+      settings: { lang: guessLang(), sound: true, music: true, fullscreen: true, zoom: 1 }
     };
   }
 
@@ -64,8 +65,21 @@
     return d;
   }
 
+  function migrate6(d) {
+    if (d.v < 6) {
+      d.nodes = null;                      // ресурсы создаются заново: часть из них теперь захвачена красными муравьями
+      d.creature = null; d.creatureEnd = 0;
+      d.claimed = {};                      // старые задания удалены
+      d.red = { alive: true, end: 0 };
+      delete d.spider; delete d.spiderT;
+      d.v = 6;
+    }
+    return d;
+  }
+
   function clean(d) {
     migrate(d);
+    migrate6(d);
     if (!Array.isArray(d.larvae)) d.larvae = [];
     if (!Array.isArray(d.ants)) d.ants = [];
     d.rooms.queen = Math.max(1, Math.min(5, d.rooms.queen | 0));
@@ -78,7 +92,8 @@
       const b = d.build[k];
       if (b && !(b.to > 0 && b.end > 0 && b.total > 0)) d.build[k] = null;
     });
-    if (!(d.spiderT >= 0)) d.spiderT = 300;
+    if (!(d.creatureEnd >= 0)) d.creatureEnd = 0;
+    if (!d.red || typeof d.red.alive !== 'boolean') d.red = { alive: true, end: 0 };
     return d;
   }
 
@@ -112,10 +127,10 @@
       const lc = P.carry === 'larva';
       s.player = { x: Math.round(ins ? N.x + 70 : P.x), y: Math.round(ins ? N.y : P.y), hp: Math.round(P.hp), carry: lc ? null : P.carry, carrySub: lc ? null : P.carrySub };
       s.nodes = A.World.nodes.map(function (n) {
-        return { type: n.type, sub: n.sub, x: Math.round(n.x), y: Math.round(n.y), amount: n.amount, max: n.max };
+        return { type: n.type, sub: n.sub, x: Math.round(n.x), y: Math.round(n.y), amount: n.amount, max: n.max, cap: n.cap ? 1 : 0 };
       });
       const sp = A.Ent.spiders[0];
-      s.spider = sp ? { x: Math.round(sp.x), y: Math.round(sp.y), hp: sp.hp } : null;
+      s.creature = sp ? { type: sp.type, x: Math.round(sp.x), y: Math.round(sp.y), hp: sp.hp } : null;
       s.savedAt = Date.now();
       try {
         const json = JSON.stringify(s);

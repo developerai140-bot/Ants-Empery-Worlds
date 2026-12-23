@@ -52,6 +52,7 @@
     spawn:   function () { this.tone(440, 0.1, 'sine', 0.18); this.tone(660, 0.1, 'sine', 0.18, 1, 0.09); this.tone(880, 0.16, 'sine', 0.16, 1, 0.18); },
     up:      function () { this.tone(392, 0.1, 'triangle', 0.18); this.tone(523, 0.1, 'triangle', 0.18, 1, 0.09); this.tone(784, 0.2, 'triangle', 0.18, 1, 0.18); },
     win:     function () { this.tone(523, 0.12, 'triangle', 0.2); this.tone(659, 0.12, 'triangle', 0.2, 1, 0.1); this.tone(784, 0.12, 'triangle', 0.2, 1, 0.2); this.tone(1046, 0.25, 'triangle', 0.2, 1, 0.3); },
+    thunder: function () { this.tone(70, 0.9, 'sawtooth', 0.2, 0.4); this.tone(52, 1.3, 'square', 0.12, 0.5, 0.08); },
     die:     function () { this.tone(300, 0.5, 'sawtooth', 0.2, 0.25); },
 
     // Тихая фоновая музыка: пентатоника, редкие мягкие ноты и низкий пульс

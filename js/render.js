@@ -11,7 +11,7 @@
 
   const cam = A.cam = { x: N.x, y: N.y, z: 1, w: 800, h: 360, dpr: 1, vw: 800, vh: 360 };
   let groundPat = null, shapePath = null;
-  let miniFrame = 0;
+  let miniFrame = 0, T = 0;                     // T — время для анимаций
 
   function makeGround() {
     const c = document.createElement('canvas');
@@ -47,40 +47,64 @@
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
     cam.dpr = dpr; cam.w = w; cam.h = h;
-    cam.z = Math.max(0.9, Math.min(2.6, Math.min(w, h) / 340));
-    cam.vw = w / cam.z; cam.vh = h / cam.z;
+    cam.base = Math.max(0.9, Math.min(2.6, Math.min(w, h) / 340));
+    A.applyZoom();
     const mw = w < 560 ? 104 : 124, mh = Math.round(mw * 0.75);
     mini.width = Math.round(mw * dpr); mini.height = Math.round(mh * dpr);
     mini.style.width = mw + 'px'; mini.style.height = mh + 'px';
+    document.documentElement.style.setProperty('--mw', mw + 'px'); document.documentElement.style.setProperty('--mh', mh + 'px');
   };
 
   // Камера жёстко следует за игроком: никакого сглаживания — значит, нет и «подёргиваний»
+  // Масштаб: база по размеру экрана × множитель игрока (кнопки +/−, щипок, колесо мыши)
+  A.applyZoom = function () {
+    const z = (A.state && A.state.settings.zoom) || 1;
+    cam.z = (cam.base || 1) * z;
+    cam.vw = cam.w / cam.z; cam.vh = cam.h / cam.z;
+  };
+  A.setZoom = function (z) {
+    z = Math.max(C.ZOOM.min, Math.min(C.ZOOM.max, z));
+    A.state.settings.zoom = Math.round(z * 100) / 100;
+    A.applyZoom();
+  };
+
   A.updateCamera = function () {
+    if (!A.started) {                                   // заставка: камера плавно облетает гнездо
+      cam.x = N.x + Math.cos(T * 0.07) * 330; cam.y = N.y + Math.sin(T * 0.07) * 220;
+      return;
+    }
     const P = A.inside ? E.inner : E.player;
     cam.x = P.x; cam.y = P.y;
   };
 
   // ---------- предметы ----------
+  function lg(c, x0, y0, x1, y1, stops) {
+    const g2 = c.createLinearGradient(x0, y0, x1, y1);
+    stops.forEach(function (q) { g2.addColorStop(q[0], q[1]); });
+    return g2;
+  }
+
   function leafPine(c) {                 // хвоинки сосны: два тонких острых «шила» из одной чешуйки
     for (let d = -1; d <= 1; d += 2) {
-      c.fillStyle = d < 0 ? '#2b6a36' : '#3a8744';
+      c.fillStyle = lg(c, -9, 0, 10, d * 2.8, [[0, '#1f5a2c'], [0.55, d < 0 ? '#2f7a3d' : '#3a8c48'], [1, '#6fb36a']]);
       c.beginPath(); c.moveTo(-9, -1.1);
       c.quadraticCurveTo(0, d * 1.9 - 1.1, 10.5, d * 2.8);
       c.quadraticCurveTo(0, d * 1.9 + 1.2, -9, 1.1);
       c.fill();
-      c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = 0.4;
+      c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 0.4;                                 // блик вдоль иглы
       c.beginPath(); c.moveTo(-8, d * 0.1); c.quadraticCurveTo(0, d * 1.7, 8.5, d * 2.4); c.stroke();
+      c.strokeStyle = 'rgba(15,50,25,.5)'; c.lineWidth = 0.35;                                    // мелкие зубчики
+      for (let k = 0; k < 7; k++) { const x = -5 + k * 2.2; c.beginPath(); c.moveTo(x, d * (0.9 + k * 0.17)); c.lineTo(x + 0.7, d * (1.2 + k * 0.17)); c.stroke(); }
     }
-    c.fillStyle = '#8a5a2e';
-    c.beginPath(); c.ellipse(-9.4, 0, 1.7, 1.9, 0, 0, TAU); c.fill();
-    c.fillStyle = '#b98a52';
-    c.beginPath(); c.ellipse(-9.9, 0, 0.7, 1.1, 0, 0, TAU); c.fill();
+    c.fillStyle = lg(c, -11, -2, -8, 2, [[0, '#a8743c'], [1, '#5e3a18']]);
+    c.beginPath(); c.ellipse(-9.4, 0, 1.8, 2.1, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(40,20,5,.6)'; c.lineWidth = 0.4; c.beginPath(); c.arc(-9.4, 0, 1.2, 0.4, 5.9); c.stroke();
   }
 
   function leafBirch(c) {                // берёза: яйцевидный лист, зубчатый край, вытянутый кончик
     c.strokeStyle = '#5d7a2c'; c.lineWidth = 0.9; c.lineCap = 'round';
     c.beginPath(); c.moveTo(-12, 0); c.lineTo(-7, 0); c.stroke();
-    const N = 16, up = [], dn = [];
+    const N = 18, up = [], dn = [];
     for (let i = 0; i <= N; i++) {
       const x = i / N;
       let w = 6.4 * Math.pow(Math.sin(Math.PI * Math.pow(x, 0.62)), 0.85);
@@ -88,19 +112,21 @@
       const tooth = (i & 1) ? 1.14 : 0.88;
       up.push([-7 + x * 17, -w * tooth]); dn.push([-7 + x * 17, w * tooth]);
     }
-    c.fillStyle = '#7cc04a';
     c.beginPath(); c.moveTo(up[0][0], 0);
     up.forEach(function (q) { c.lineTo(q[0], q[1]); });
     for (let i = N; i >= 0; i--) c.lineTo(dn[i][0], dn[i][1]);
-    c.closePath(); c.fill();
+    c.closePath();
+    c.fillStyle = lg(c, 0, -6, 0, 6, [[0, '#a6d65c'], [0.5, '#7cc04a'], [1, '#5aa13a']]); c.fill();
+    c.strokeStyle = 'rgba(40,80,20,.55)'; c.lineWidth = 0.5; c.lineJoin = 'round'; c.stroke();
     c.strokeStyle = '#4b8a2a'; c.lineWidth = 0.8;
     c.beginPath(); c.moveTo(-7, 0); c.lineTo(9.5, 0); c.stroke();
-    c.lineWidth = 0.5;
+    c.lineWidth = 0.5; c.strokeStyle = 'rgba(60,110,30,.8)';
     c.beginPath();
-    for (let k = 0; k < 4; k++) { const x = -3 + k * 3.4; c.moveTo(x, 0); c.lineTo(x + 3, -3.6 + k * 0.5); c.moveTo(x, 0); c.lineTo(x + 3, 3.6 - k * 0.5); }
+    for (let k = 0; k < 5; k++) { const x = -4 + k * 3; c.moveTo(x, 0); c.lineTo(x + 3.2, -3.9 + k * 0.5); c.moveTo(x, 0); c.lineTo(x + 3.2, 3.9 - k * 0.5); }
     c.stroke();
-    c.fillStyle = 'rgba(255,255,255,.16)';
-    c.beginPath(); c.ellipse(1, -2, 5, 1.3, 0, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.18)';
+    c.beginPath(); c.ellipse(1, -2.4, 5, 1.2, 0, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(30,70,15,.12)'; c.beginPath(); c.ellipse(1, 2.6, 5.5, 1.5, 0, 0, TAU); c.fill();
   }
 
   function leafMaple(c) {                // клён: пальчато-лопастной лист, пять лопастей
@@ -110,70 +136,83 @@
     c.beginPath(); c.moveTo(-2, 0); c.lineTo(-11, 0); c.stroke();
     const pts = [P(-135, 2.6), P(-97, 4.6)];
     tips.forEach(function (t, i) {
-      pts.push(P(t[0], t[1]));
+      const m = P(t[0] - 7, t[1] * 0.72), m2 = P(t[0] + 7, t[1] * 0.72);          // зубчики по краю лопасти
+      pts.push(m); pts.push(P(t[0], t[1])); pts.push(m2);
       if (i < tips.length - 1) pts.push(P((t[0] + tips[i + 1][0]) / 2, 5.6));
     });
     pts.push(P(97, 4.6), P(135, 2.6));
-    c.fillStyle = '#d2672a';
+    const rg = c.createRadialGradient(-1, 0, 1, 2, 0, 12);
+    rg.addColorStop(0, '#f2b73a'); rg.addColorStop(0.55, '#e0782e'); rg.addColorStop(1, '#bf4a22');
+    c.fillStyle = rg;
     c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
     pts.forEach(function (q) { c.lineTo(q[0], q[1]); });
     c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(110,40,12,.6)'; c.lineWidth = 0.5; c.lineJoin = 'round'; c.stroke();
     c.strokeStyle = '#9c3f14'; c.lineWidth = 0.6;
     c.beginPath();
     tips.forEach(function (t) { const q = P(t[0], t[1] * 0.92); c.moveTo(-1, 0); c.lineTo(q[0], q[1]); });
     c.stroke();
-    c.fillStyle = 'rgba(255,255,255,.14)';
+    c.fillStyle = 'rgba(255,255,255,.16)';
     c.beginPath(); c.ellipse(3, -2, 4, 1.2, -0.3, 0, TAU); c.fill();
   }
 
-  // Мухомор: красная шляпка с белыми хлопьями, юбочное кольцо, клубневидное основание
+  // Шляпка-купол с градиентом и бликом (у грибов теперь только шляпка и ножка)
+  function mushCap(c, rx, ry, top, mid, base, edge) {
+    c.fillStyle = lg(c, 0, -1 - ry, 0, -1, [[0, top], [0.5, mid], [1, base]]);
+    c.beginPath(); c.ellipse(0, -1, rx, ry, 0, Math.PI, TAU); c.closePath(); c.fill();
+    c.strokeStyle = edge; c.lineWidth = 0.7; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.ellipse(-rx * 0.3, -1 - ry * 0.62, rx * 0.42, ry * 0.16, -0.35, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.1)'; c.beginPath(); c.ellipse(rx * 0.35, -1 - ry * 0.2, rx * 0.55, ry * 0.12, 0.2, 0, TAU); c.fill();
+  }
+  function mushStem(c, w0, w1, y1, c0, c1, edge) {
+    c.fillStyle = lg(c, -w1, 0, w1, 0, [[0, c0], [0.55, c1], [1, c0]]);
+    c.beginPath(); c.moveTo(-w0, -1); c.quadraticCurveTo(-w1 * 1.08, (y1 - 1) * 0.55, -w1, y1); c.lineTo(w1, y1); c.quadraticCurveTo(w1 * 1.08, (y1 - 1) * 0.55, w0, -1); c.closePath(); c.fill();
+    c.strokeStyle = edge; c.lineWidth = 0.5; c.stroke();
+    c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(w1 * 0.35, 0, w1 * 0.5, y1 - 1);
+  }
+
+  // Мухомор: красная шляпка с белыми пятнами и белая ножка
   function mushAmanita(c) {
-    c.fillStyle = '#ece3cb'; c.beginPath(); c.ellipse(0, 7.2, 3.9, 2.5, 0, 0, TAU); c.fill();
-    c.fillStyle = '#f2ead4'; c.beginPath(); c.moveTo(-2.1, -1); c.lineTo(-2.5, 7); c.lineTo(2.5, 7); c.lineTo(2.1, -1); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(0,0,0,.1)'; c.fillRect(0.7, -1, 1.4, 8);
-    c.fillStyle = '#fffaf0'; c.beginPath(); c.ellipse(0, 2.6, 4.2, 1.3, 0, 0, TAU); c.fill();           // кольцо
-    c.fillStyle = 'rgba(0,0,0,.14)'; c.beginPath(); c.ellipse(0, 3.2, 4, 0.9, 0, 0, Math.PI); c.fill();
-    c.fillStyle = '#f0e6c8'; c.beginPath(); c.ellipse(0, -0.6, 9.6, 1.6, 0, 0, Math.PI); c.fill();       // пластинки
-    c.fillStyle = '#d0402e'; c.beginPath(); c.ellipse(0, -1, 10, 8, 0, Math.PI, TAU); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.ellipse(-3, -6, 4.5, 1.8, -0.3, 0, TAU); c.fill();
-    c.fillStyle = '#fff';
-    [[-5.2, -3.4, 1.3], [-1.2, -6.4, 1.5], [3.2, -5, 1.2], [5.8, -2.4, 1], [0.8, -2.2, 1.1], [-7, -1.4, 0.8], [2, -7.2, 0.8]].forEach(function (q) {
-      c.beginPath(); c.arc(q[0], q[1], q[2], 0, TAU); c.fill();
+    mushStem(c, 2.2, 2.9, 8, '#e8dfc6', '#fbf6e6', 'rgba(120,100,60,.5)');
+    mushCap(c, 10, 8, '#e8503a', '#d0402e', '#a82a1c', 'rgba(90,15,8,.7)');
+    c.fillStyle = '#fffaf0';
+    [[-5.2, -3.4, 1.4, 1.0], [-1.2, -6.4, 1.6, 1.1], [3.2, -5, 1.3, 0.9], [5.8, -2.4, 1.1, 0.8], [0.8, -2.4, 1.2, 0.9], [-7, -1.6, 0.9, 0.6], [2, -7.2, 0.9, 0.6], [-3.4, -6.6, 0.8, 0.6]].forEach(function (q) {
+      c.beginPath(); c.ellipse(q[0], q[1], q[2], q[3], 0.3, 0, TAU); c.fill();
     });
   }
 
-  // Белый гриб: массивная бочонковидная ножка с сеточкой, бурая подушковидная шляпка со светлым краем
+  // Белый гриб: толстая бочонковидная ножка и бурая подушковидная шляпка
   function mushBoletus(c) {
-    c.fillStyle = '#e8dbb8';
-    c.beginPath(); c.moveTo(-3.2, -1); c.bezierCurveTo(-6.6, 2, -6.4, 7, -3.4, 8.2); c.lineTo(3.4, 8.2);
-    c.bezierCurveTo(6.4, 7, 6.6, 2, 3.2, -1); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(0,0,0,.1)'; c.beginPath(); c.ellipse(3.6, 4, 2, 4.4, 0, 0, TAU); c.fill();
-    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 0.5;                                              // «сеточка»
-    c.beginPath();
-    for (let i = -2; i <= 2; i++) { c.moveTo(i * 1.4 - 1, -0.6); c.lineTo(i * 1.4 + 1, 2.8); c.moveTo(i * 1.4 + 1, -0.6); c.lineTo(i * 1.4 - 1, 2.8); }
-    c.stroke();
-    c.fillStyle = '#f2ead0'; c.beginPath(); c.ellipse(0, -0.6, 10.4, 1.6, 0, 0, Math.PI); c.fill();          // трубчатый слой
-    c.fillStyle = '#a56b36'; c.beginPath(); c.ellipse(0, -1, 10.8, 8.2, 0, Math.PI, TAU); c.fill();
-    c.fillStyle = '#c99a5c'; c.beginPath(); c.ellipse(-0.6, -2.2, 8.4, 5.8, 0, Math.PI, TAU); c.fill();
-    c.fillStyle = '#dec28d'; c.beginPath(); c.ellipse(-1.2, -3.4, 5.2, 3.2, 0, Math.PI, TAU); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.ellipse(-3.5, -6.4, 3.8, 1.3, -0.3, 0, TAU); c.fill();
+    mushStem(c, 3.6, 5.2, 8.4, '#d9c9a2', '#f0e4c4', 'rgba(110,90,50,.5)');
+    mushCap(c, 10.8, 8.2, '#d9b37a', '#b9854a', '#8e5a2a', 'rgba(70,40,15,.7)');
+    c.fillStyle = 'rgba(255,240,200,.28)'; c.beginPath(); c.ellipse(0, -1.4, 10.2, 1.1, 0, 0, Math.PI); c.fill();      // светлая кромка
   }
 
-  // Подосиновик: оранжево-красная шляпка, высокая ножка, покрытая тёмными чешуйками
+  // Подосиновик: оранжево-красная шляпка и высокая ножка
   function mushLeccinum(c) {
     c.save(); c.translate(0, -1);
-    c.fillStyle = '#ebe6d8'; c.beginPath(); c.moveTo(-2.1, -1); c.lineTo(-2.7, 10); c.lineTo(2.7, 10); c.lineTo(2.1, -1); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(0,0,0,.1)'; c.fillRect(0.6, -1, 1.5, 11);
-    c.fillStyle = '#4a4440';
-    for (let i = 0; i < 9; i++) {
-      const y = i * 1.15 - 0.2, o = (i % 2) ? -0.9 : 0.8;
-      c.fillRect(-1.6 + o, y, 1.1, 0.5); c.fillRect(0.5 + o * 0.5, y + 0.5, 1.1, 0.5);
-    }
-    c.fillStyle = '#e9e0c6'; c.beginPath(); c.ellipse(0, -0.6, 9.2, 1.5, 0, 0, Math.PI); c.fill();
-    c.fillStyle = '#bd4f24'; c.beginPath(); c.ellipse(0, -1, 9.6, 7.2, 0, Math.PI, TAU); c.fill();
-    c.fillStyle = '#d4693a'; c.beginPath(); c.ellipse(-0.8, -2.4, 7.2, 4.8, 0, Math.PI, TAU); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.ellipse(-3, -5.4, 3.6, 1.2, -0.3, 0, TAU); c.fill();
+    mushStem(c, 2.0, 2.7, 10.4, '#d8d2c0', '#f2eee0', 'rgba(100,95,80,.5)');
+    mushCap(c, 9.6, 7.2, '#e98a4a', '#cf5f2a', '#a63f1a', 'rgba(80,25,8,.7)');
     c.restore();
+  }
+
+  // Жёлудь: плотный орех в чешуйчатой шапочке
+  function nutShape(c) {
+    const rg = c.createRadialGradient(-2.5, -1, 1, 0, 1, 10);
+    rg.addColorStop(0, '#d6a566'); rg.addColorStop(0.55, '#a8743a'); rg.addColorStop(1, '#6e4521');
+    c.fillStyle = rg;
+    c.beginPath(); c.moveTo(0, 10.2); c.bezierCurveTo(-8.5, 7, -8, -1, -7.4, -3); c.lineTo(7.4, -3); c.bezierCurveTo(8, -1, 8.5, 7, 0, 10.2); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(60,30,10,.55)'; c.lineWidth = 0.5; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.ellipse(-3, 2.6, 1.5, 3.6, 0.15, 0, TAU); c.fill();
+    c.fillStyle = lg(c, 0, -9, 0, -2, [[0, '#8a5a2c'], [1, '#5a3618']]);                                   // шапочка (плюска)
+    c.beginPath(); c.ellipse(0, -3.4, 8.4, 5.4, 0, Math.PI, TAU); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(30,15,5,.55)'; c.lineWidth = 0.45;
+    for (let r = 0; r < 3; r++) for (let k = -3; k <= 3; k++) {                                            // чешуйки
+      const x = k * 2.2 + (r % 2) * 1.1, y = -4.4 - r * 1.8;
+      c.beginPath(); c.arc(x, y, 1.1, 0, Math.PI); c.stroke();
+    }
+    c.strokeStyle = '#4b2e14'; c.lineWidth = 1.1; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(0, -8.8); c.lineTo(0.6, -11); c.stroke();
   }
 
   // Личинка: белое сегментированное тельце
@@ -188,9 +227,11 @@
     c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.ellipse(-sz * 0.2, -sz * 0.25, sz * 0.5, sz * 0.14, 0.2, 0, TAU); c.fill();
   }
 
-  function drawLarva(c, x, y, pr, soldier) {
+  function drawLarva(c, x, y, pr, soldier, t) {
     const sz = (soldier ? 11 : 8) + (soldier ? 8 : 6) * Math.max(0.15, Math.min(1, pr));
-    c.save(); c.translate(x, y); larvaShape(c, sz, soldier);
+    c.save(); c.translate(x, y);
+    if (t !== undefined) { c.rotate(Math.sin(t * 2.4 + x * 0.07) * 0.14); c.scale(1 + Math.sin(t * 3.2 + y * 0.05) * 0.04, 1 - Math.sin(t * 3.2 + y * 0.05) * 0.04); }   // личинка шевелится
+    larvaShape(c, sz, soldier);
     c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(-12, sz * 0.8 + 2, 24, 4);
     c.fillStyle = '#9be86a'; c.fillRect(-11, sz * 0.8 + 3, 22 * Math.max(0, Math.min(1, pr)), 2);
     c.restore();
@@ -204,6 +245,8 @@
       else if (sub === 'maple') leafMaple(c);
       else leafPine(c);
     } else if (t === 'nut') {
+      nutShape(c);
+    } else if (t === 'oldnut') {
       c.fillStyle = '#9a6a3a';
       c.beginPath(); c.ellipse(0, 1, 7.5, 8.5, 0, 0, TAU); c.fill();
       c.fillStyle = '#6e4521';
@@ -227,48 +270,64 @@
   const PAL = {
     worker:  { body: '#1d1817', head: '#1d1817', leg: '#322927', mand: '#0d0a09', gloss: 'rgba(255,255,255,.15)' },
     soldier: { body: '#1b1514', head: '#221918', leg: '#2d2320', mand: '#0b0807', gloss: 'rgba(255,255,255,.15)' },
-    queen:   { body: '#2a1e17', head: '#2f221b', leg: '#6a4630', mand: '#150e0a', gloss: 'rgba(255,255,255,.09)' }
+    queen:   { body: '#2a1e17', head: '#2f221b', leg: '#6a4630', mand: '#150e0a', gloss: 'rgba(255,255,255,.09)' },
+    rworker:  { body: '#8c2d1c', head: '#8c2d1c', leg: '#5a1c12', mand: '#2a0d08', gloss: 'rgba(255,230,210,.2)' },
+    rsoldier: { body: '#7c2417', head: '#862a1a', leg: '#4e170f', mand: '#220a06', gloss: 'rgba(255,230,210,.2)' },
+    rqueen:   { body: '#8a2e1d', head: '#932f1e', leg: '#5a1c12', mand: '#2a0d08', gloss: 'rgba(255,230,210,.14)' }
   };
+  const BASE = { rworker: 'worker', rsoldier: 'soldier', rqueen: 'queen' };
 
   function ell(c, x, y, rx, ry, col) {
     c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.fill();
   }
 
-  // Три пары ног: тазик → бедро → голень → лапка. Ходьба «треногой»
+  // Три пары ног: тазик → бедро → голень → лапка. Ходьба «треногой», лапа плавно поднимается в фазе переноса
   function legs(c, col, lw, hipX, hw, L, anim, still) {
     c.strokeStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
     for (let s = -1; s <= 1; s += 2) {
       for (let i = 0; i < 3; i++) {
-        const ph = anim + (((i + (s > 0 ? 1 : 0)) & 1) ? Math.PI : 0);
+        const ph = anim * 1.15 + (((i + (s > 0 ? 1 : 0)) & 1) ? Math.PI : 0);
         const sw = still ? 0 : Math.sin(ph), lift = still ? 0 : Math.max(0, Math.cos(ph));
         const dir = i === 0 ? 1 : (i === 1 ? 0.15 : -1), hx = hipX[i];
-        const kx = hx + dir * 2.4 * L + sw * 0.8 * L, ky = s * (hw + 4.6 * L);
-        const fx = hx + dir * 5.2 * L + sw * 2.4 * L, fy = s * (hw + 8.4 * L - lift * 1.1 * L);
+        const kx = hx + dir * 2.4 * L + sw * 1.0 * L, ky = s * (hw + 4.8 * L + lift * 0.5 * L);
+        const fx = hx + dir * 5.2 * L + sw * 3.0 * L, fy = s * (hw + 8.4 * L - lift * 1.6 * L);
         c.lineWidth = lw;
         c.beginPath(); c.moveTo(hx, s * hw); c.lineTo(kx, ky); c.stroke();
         c.lineWidth = lw * 0.78;
         c.beginPath(); c.moveTo(kx, ky); c.lineTo(fx, fy); c.lineTo(fx + dir * 1.1 * L, fy + s * 0.9 * L); c.stroke();
+        c.fillStyle = col; c.beginPath(); c.arc(kx, ky, lw * 0.5, 0, TAU); c.fill();                       // сустав
       }
     }
   }
 
-  // Коленчатые усики: длинный скапус + изогнутый жгутик с булавой
+  // Усики: короткий скапус и жгутик из члеников, который плавно покачивается и сужается к концу
   function antennae(c, col, ax, ay, scape, spread, wig, fl) {
-    c.strokeStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = col; c.fillStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
     for (let s = -1; s <= 1; s += 2) {
-      const w = wig * s;
-      const ex = ax + scape * 0.85, ey = s * (ay + scape * spread);
-      c.lineWidth = 1.35;
-      c.beginPath(); c.moveTo(ax, s * ay); c.lineTo(ex, ey); c.stroke();
-      c.lineWidth = 1;
-      const x1 = ex + fl * 0.36, y1 = ey + s * fl * 0.12 + w;
-      const x2 = ex + fl * 0.7, y2 = ey - s * fl * 0.06 + w * 1.6;
-      const x3 = ex + fl, y3 = ey - s * fl * 0.24 + w * 2;
-      c.beginPath(); c.moveTo(ex, ey); c.lineTo(x1, y1); c.lineTo(x2, y2); c.lineTo(x3, y3); c.stroke();
-      c.fillStyle = col; c.beginPath(); c.arc(x3, y3, 1, 0, TAU); c.fill();
-      c.beginPath(); c.arc(ex, ey, 0.9, 0, TAU); c.fill();
+      const sway = wig * (s > 0 ? 1 : 0.8);
+      let x = ax, y = s * ay;
+      // скапус: вперёд и наружу
+      const a0 = 0.95 + sway * 0.18;
+      const ex = x + Math.cos(a0) * scape * 0.55 + scape * 0.25, ey = y + s * Math.sin(a0) * scape;
+      c.lineWidth = 1.15;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(ex, ey); c.stroke();
+      // жгутик: пять члеников, изгиб к концу
+      x = ex; y = ey;
+      const seg = fl / 5;
+      let ang = 0.55 - sway * 0.25;
+      for (let i = 0; i < 5; i++) {
+        ang -= 0.2 + sway * 0.07 * (i + 1) * 0.5;
+        const nx = x + Math.cos(ang) * seg, ny = y + s * Math.sin(-ang) * seg * 0.9 - s * 0.0;
+        c.lineWidth = 1.0 - i * 0.12;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(nx, ny); c.stroke();
+        x = nx; y = ny;
+      }
+      c.beginPath(); c.arc(x, y, 0.75, 0, TAU); c.fill();                  // кончик
+      c.beginPath(); c.arc(ex, ey, 0.7, 0, TAU); c.fill();                  // «локоть»
     }
   }
+
+  function wigOf(anim, o) { return o.still ? Math.sin((o.t || 0) * 2.3) * 0.3 : Math.sin(anim * 0.9) * 0.55; }
 
   // Поперечные полоски тергитов на брюшке
   function bands(c, cx, rx, ry, n, col, lw) {
@@ -309,7 +368,7 @@
     // жвалы
     const ty = o.carry ? 0.5 : 1.4;
     for (let s = -1; s <= 1; s += 2) mandible(c, p.mand, s, 12.4, 2.5, 16.4, ty, 1.6);
-    antennae(c, p.leg, 12.2, 1.4, 4.8, 0.75, Math.sin(anim * 0.55) * 0.8, 5.5);
+    antennae(c, p.leg, 12.4, 1.5, 3.0, 0.75, wigOf(anim, o), 3.8);
     if (o.carry) drawItem(c, o.carry, 16.5, 0, 0.9, o.sub);
   }
 
@@ -357,7 +416,7 @@
         c.beginPath(); c.moveTo(tx + 0.9, s * ty); c.lineTo(tx - 0.9, s * (ty + 0.1)); c.lineTo(tx - 0.1, s * (ty - 0.95)); c.closePath(); c.fill();
       }
     }
-    antennae(c, p.leg, 14.2, 3.3, 5.0, 0.9, Math.sin(anim * 0.55) * 0.8, 6);
+    antennae(c, p.leg, 14.6, 3.3, 3.4, 0.9, wigOf(anim, o), 4.2);
     if (o.carry) drawItem(c, o.carry, 25.5, 0, 0.9, o.sub);
   }
 
@@ -401,15 +460,22 @@
     c.fillStyle = '#d9c48a';
     c.beginPath(); c.arc(14.2, 0, 0.75, 0, TAU); c.arc(15, -1.6, 0.75, 0, TAU); c.arc(15, 1.6, 0.75, 0, TAU); c.fill();
     for (let s = -1; s <= 1; s += 2) mandible(c, p.mand, s, 20.4, 2.6, 25, 1.0, 1.4);
-    antennae(c, p.leg, 21, 2.0, 6.4, 0.8, Math.sin(anim * 0.55) * 0.9, 7);
+    antennae(c, p.leg, 21.4, 2.0, 4.2, 0.8, wigOf(anim, o), 5.0);
   }
 
   function drawAnt(c, x, y, ang, sc, kind, anim, o) {
     o = o || {};
-    c.save(); c.translate(x, y); c.rotate(ang); c.scale(sc, sc);
-    const p = PAL[kind];
-    if (kind === 'soldier') modelSoldier(c, p, anim, o);
-    else if (kind === 'queen') modelQueen(c, p, anim, o);
+    if (o.t === undefined) o.t = T;
+    c.save(); c.translate(x, y); c.rotate(ang);
+    if (!o.still) {                                   // при ходьбе корпус слегка раскачивается из стороны в сторону и подпрыгивает
+      c.rotate(Math.sin(anim * 1.15) * 0.05);
+      c.translate(0, Math.sin(anim * 1.15 + 1.2) * 0.45 * sc);
+    }
+    const br = Math.sin(o.t * 2.0 + x * 0.05) * 0.012;  // дыхание
+    c.scale(sc * (1 + br), sc * (1 - br));
+    const p = PAL[kind], base = BASE[kind] || kind;
+    if (base === 'soldier') modelSoldier(c, p, anim, o);
+    else if (base === 'queen') modelQueen(c, p, anim, o);
     else modelWorker(c, p, anim, o);
     c.restore();
   }
@@ -417,7 +483,7 @@
   // Картинки для меню «Армия» и бестиария
   const PREV = {
     worker: { sc: 5.0, cx: 2.9 }, soldier: { sc: 4.1, cx: 2.7 }, queen: { sc: 2.7, cx: -6 },
-    spider: { sc: 3.2, cx: -2.5 },
+    dwarf: { sc: 5.2, cx: -0.5 }, centipede: { sc: 1.75, cx: -46 }, worm: { sc: 3.2, cx: -29 },
     'leaf:pine': { sc: 5.2, cx: 0 }, 'leaf:birch': { sc: 5.2, cx: 0 }, 'leaf:maple': { sc: 5.6, cx: 0 },
     nut: { sc: 6.5, cx: 0 }, 'mushroom:amanita': { sc: 6.4, cx: 0 }, 'mushroom:boletus': { sc: 6.2, cx: 0 }, 'mushroom:leccinum': { sc: 5.6, cx: 0 }
   };
@@ -430,8 +496,8 @@
     c.clearRect(0, 0, cv.width, cv.height);
     c.save();
     c.translate(cv.width / 2 - p.cx * sc, cv.height / 2);
-    if (kind === 'worker' || kind === 'soldier' || kind === 'queen') drawAnt(c, 0, 0, 0, sc, kind, 0, { still: true });
-    else if (kind === 'spider') drawSpider(c, 0, 0, 0, sc, 0, false);
+    if (kind === 'worker' || kind === 'soldier' || kind === 'queen' || kind === 'rworker' || kind === 'rsoldier' || kind === 'rqueen') drawAnt(c, 0, 0, 0, sc, kind, 0, { still: true });
+    else if (kind === 'dwarf' || kind === 'centipede' || kind === 'worm') drawCreature(c, kind, 0, 0, 0, sc, 1.3, false);
     else if (kind.indexOf('leaf:') === 0) { c.rotate(-0.35); drawItem(c, 'leaf', 0, 0, sc, kind.slice(5)); }
     else if (kind.indexOf('mushroom:') === 0) drawItem(c, 'mushroom', 0, 0, sc, kind.slice(9));
     else drawItem(c, kind, 0, 0, sc);
@@ -439,37 +505,130 @@
   };
   A.drawAntPreview = A.drawPreview;
 
-  // ---------- паук ----------
-  function drawSpider(c, x, y, ang, sc, anim, flash) {
-    c.save(); c.translate(x, y); c.rotate(ang); c.scale(sc, sc);
-    c.fillStyle = 'rgba(0,0,0,.25)';
-    c.beginPath(); c.ellipse(0, 3, 17, 11, 0, 0, TAU); c.fill();
-    const col = flash ? '#ffd8d0' : '#4a4a52';
-    c.strokeStyle = '#33333a'; c.lineWidth = 1.7; c.lineCap = 'round'; c.lineJoin = 'round';
-    for (let side = -1; side <= 1; side += 2) {
-      for (let i = 0; i < 4; i++) {
-        const ph = anim * 1.2 + i * 1.6 + (side > 0 ? Math.PI : 0) + (i % 2) * 0.8;
-        const sw = Math.sin(ph) * 3;
-        const bx = 7 - i * 3.6;
-        const spread = (i - 1.5) * 4.5;
-        c.beginPath();
-        c.moveTo(bx, side * 3);
-        c.lineTo(bx + spread * 0.7 + sw * 0.4, side * 12);
-        c.lineTo(bx + spread * 1.5 + sw, side * 19);
-        c.stroke();
+  // ---------- существа ----------
+  // Карликовый паук (самец Erigoninae): блестящая головогрудь с «башенкой» на голове, овальное брюшко, тонкие ноги
+  function modelDwarf(c, anim, flash) {
+    c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(-1, 2.6, 12, 7, 0, 0, TAU); c.fill();
+    const hip = [3.6, 1.6, -0.4, -2.4], kx = [3.5, 1.5, -1.5, -4], ky = [4.5, 5.5, 5.5, 4.5], fx = [7.5, 4.5, -2, -8], fy = [6.5, 10, 10, 7.5];
+    c.strokeStyle = '#4a3a30'; c.lineCap = 'round'; c.lineJoin = 'round';
+    for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 4; i++) {
+      const ph = anim * 1.4 + ((i & 1) ? Math.PI : 0) + (s > 0 ? Math.PI * 0.5 : 0);
+      const sw = Math.sin(ph), lift = Math.max(0, Math.cos(ph));
+      const hx = hip[i], x1 = hx + kx[i] + sw * 0.8, y1 = s * (1.6 + ky[i] + lift * 0.7), x2 = hx + fx[i] + sw * 1.8, y2 = s * (1.6 + fy[i] - lift * 1.2);
+      c.lineWidth = 0.9; c.beginPath(); c.moveTo(hx, s * 1.6); c.lineTo(x1, y1); c.stroke();
+      c.lineWidth = 0.7; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+    }
+    c.fillStyle = lg(c, -12, -4, -1, 4, [[0, '#46403d'], [1, '#171312']]);
+    c.beginPath(); c.ellipse(-6.4, 0, 6.4, 4.7, 0, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.ellipse(-7, -1.8, 3.6, 1.1, 0, 0, TAU); c.fill();
+    c.fillStyle = '#3a2518'; c.beginPath(); c.ellipse(-1.2, 0, 1.2, 1, 0, 0, TAU); c.fill();
+    c.fillStyle = flash ? '#ffdcd5' : lg(c, 0, -4, 0, 4, [[0, '#8a4e30'], [1, '#4a2414']]);
+    c.beginPath(); c.ellipse(1.6, 0, 4.9, 3.9, 0, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.ellipse(0.8, -1.6, 2.6, 0.9, 0, 0, TAU); c.fill();
+    c.fillStyle = flash ? '#ffdcd5' : lg(c, 3, 0, 8, 0, [[0, '#7a4428'], [1, '#a2663c']]);     // «башенка» головы самца
+    c.beginPath(); c.ellipse(5.6, 0, 2.8, 2.5, 0, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(6.6, 0, 1.6, 1.6, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(30,10,0,.7)'; c.lineWidth = 0.5;                                      // железистые ямки по бокам
+    for (let s = -1; s <= 1; s += 2) { c.beginPath(); c.arc(4.3, s * 1.9, 0.9, s > 0 ? 3.6 : 2.7, s > 0 ? 5.8 : 5.0); c.stroke(); }
+    c.fillStyle = '#080404';
+    for (let s = -1; s <= 1; s += 2) { c.beginPath(); c.arc(7.3, s * 0.9, 0.6, 0, TAU); c.fill(); }
+    c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(7.1, -1.1, 0.2, 0, TAU); c.arc(7.1, 0.7, 0.2, 0, TAU); c.fill();
+    c.fillStyle = '#3a1c10'; for (let s = -1; s <= 1; s += 2) { c.beginPath(); c.ellipse(8.3, s * 0.7, 0.9, 0.5, 0, 0, TAU); c.fill(); }
+    c.strokeStyle = '#6a3a22'; c.lineWidth = 0.9;                                               // увеличенные педипальпы
+    for (let s = -1; s <= 1; s += 2) {
+      c.beginPath(); c.moveTo(6.6, s * 1.7); c.lineTo(9.4, s * 2.1); c.stroke();
+      c.fillStyle = '#7a4428'; c.beginPath(); c.arc(9.6, s * 2.1, 1.1, 0, TAU); c.fill();
+    }
+  }
+
+  // Почвенная сколопендра (Cryptops): плоское тело из 21 сегмента, ногочелюсти, длинные задние ноги
+  function modelCentipede(c, anim, flash) {
+    const N = 21, sp = 4.6, amp = 2.6, pts = [];
+    for (let i = 0; i <= N; i++) pts.push([-i * sp, amp * Math.sin(anim * 1.3 - i * 0.5) * (0.35 + 0.65 * i / N)]);
+    const dirAt = function (i) { const q0 = pts[Math.max(0, i - 1)], q1 = pts[Math.min(N, i + 1)]; return Math.atan2(q0[1] - q1[1], q0[0] - q1[0]); };
+    c.fillStyle = 'rgba(0,0,0,.18)';
+    for (let i = 0; i <= N; i += 2) { c.beginPath(); c.ellipse(pts[i][0] + 1, pts[i][1] + 3, 5, 4.4, 0, 0, TAU); c.fill(); }
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (let i = N; i >= 1; i--) {                                                              // ноги: к хвосту длиннее
+      const ta = dirAt(i), px = pts[i][0], py = pts[i][1];
+      const Ll = 5.5 + i * 0.22, swing = Math.sin(anim * 2.4 - i * 0.55) * 0.55;
+      for (let s = -1; s <= 1; s += 2) {
+        const na = ta + s * Math.PI / 2;
+        const bx = px + Math.cos(na) * 2.6, by = py + Math.sin(na) * 2.6;
+        const mx = bx + Math.cos(na) * Ll * 0.55 - Math.cos(ta) * 1.4, my = by + Math.sin(na) * Ll * 0.55 - Math.sin(ta) * 1.4;
+        const ex = bx + Math.cos(na) * Ll + Math.cos(ta) * swing * 3 - Math.cos(ta) * 2.2, ey = by + Math.sin(na) * Ll + Math.sin(ta) * swing * 3 - Math.sin(ta) * 2.2;
+        c.strokeStyle = '#a87a3a'; c.lineWidth = 0.9;
+        c.beginPath(); c.moveTo(bx, by); c.lineTo(mx, my); c.lineTo(ex, ey); c.stroke();
       }
     }
-    c.fillStyle = col;
-    c.beginPath(); c.ellipse(-8, 0, 10.5, 8.5, 0, 0, TAU); c.fill();
-    c.fillStyle = 'rgba(20,20,26,.45)';
-    c.beginPath(); c.ellipse(-8, 0, 3, 6, 0, 0, TAU); c.fill();
-    c.fillStyle = flash ? '#ffd8d0' : '#5c5c66';
-    c.beginPath(); c.ellipse(4.5, 0, 6.8, 5.6, 0, 0, TAU); c.fill();
-    c.fillStyle = '#d63a2c';
-    c.beginPath(); c.arc(9, -2.2, 1.3, 0, TAU); c.arc(9, 2.2, 1.3, 0, TAU); c.arc(7.4, -3.6, 0.9, 0, TAU); c.arc(7.4, 3.6, 0.9, 0, TAU); c.fill();
-    c.strokeStyle = '#26262c'; c.lineWidth = 1.3;
-    c.beginPath(); c.moveTo(10.5, -1); c.lineTo(13, -1.8); c.moveTo(10.5, 1); c.lineTo(13, 1.8); c.stroke();
+    const ta = dirAt(N);                                                                        // последняя пара — длинные «усы» назад
+    c.strokeStyle = '#b98a42'; c.lineWidth = 1.3;
+    for (let s = -1; s <= 1; s += 2) {
+      c.beginPath(); c.moveTo(pts[N][0] - 2, pts[N][1] + s * 1.5);
+      c.quadraticCurveTo(pts[N][0] - 10, pts[N][1] + s * (3 + Math.sin(anim * 2) * 1.2), pts[N][0] - 18, pts[N][1] + s * (2 + Math.sin(anim * 2 + 1) * 2.4)); c.stroke();
+    }
+    for (let i = N; i >= 1; i--) {                                                              // сегменты тела от хвоста к голове
+      const ta2 = dirAt(i), k = i / N;
+      c.save(); c.translate(pts[i][0], pts[i][1]); c.rotate(ta2);
+      c.fillStyle = flash ? '#ffdcd5' : lg(c, 0, -4, 0, 4, [[0, (i & 1) ? '#d8b366' : '#cfa75b'], [0.55, (i & 1) ? '#c39a50' : '#b98f48'], [1, '#8d6a2c']]);
+      c.beginPath(); c.ellipse(0, 0, sp * 0.78, 3.9 - k * 0.9, 0, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(90,60,20,.55)'; c.lineWidth = 0.5; c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.ellipse(-0.3, -1.5, sp * 0.5, 0.7, 0, 0, TAU); c.fill();
+      c.restore();
+    }
+    const th = dirAt(0);                                                                        // голова
+    c.save(); c.translate(0, pts[0][1]); c.rotate(th);
+    c.strokeStyle = '#c29a52'; c.lineWidth = 0.9;
+    for (let s = -1; s <= 1; s += 2) {                                                          // длинные членистые усики
+      c.beginPath(); c.moveTo(3, s * 1.5);
+      c.quadraticCurveTo(8, s * (4 + Math.sin(anim * 2 + s) * 1.6), 14, s * (3 + Math.sin(anim * 2.4 + s * 2) * 2.2)); c.stroke();
+    }
+    c.strokeStyle = '#4a1d10'; c.lineWidth = 1.5;                                               // ногочелюсти: серповидные клешни
+    for (let s = -1; s <= 1; s += 2) { c.beginPath(); c.moveTo(3.6, s * 1.7); c.quadraticCurveTo(7.4, s * 2.8, 8.6, s * 0.5); c.stroke(); }
+    c.fillStyle = flash ? '#ffdcd5' : lg(c, -4, 0, 5, 0, [[0, '#a8702f'], [1, '#c99049']]);
+    c.beginPath(); c.ellipse(0, 0, 4.5, 3.7, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(80,45,10,.6)'; c.lineWidth = 0.5; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.ellipse(-0.5, -1.4, 2.4, 0.8, 0, 0, TAU); c.fill();
     c.restore();
+  }
+
+  // Энхитреида: тонкий белый кольчатый червячок, полупрозрачный, с пояском
+  function modelWorm(c, anim, flash) {
+    const N = 20, sp = 3.0, amp = 2.0, pts = [];
+    for (let i = 0; i <= N; i++) pts.push([-i * sp, amp * Math.sin(anim * 1.6 - i * 0.45)]);
+    c.fillStyle = 'rgba(0,0,0,.15)';
+    for (let i = 0; i <= N; i += 2) { c.beginPath(); c.ellipse(pts[i][0] + 0.8, pts[i][1] + 2.2, 2.6, 1.6, 0, 0, TAU); c.fill(); }
+    for (let i = N; i >= 0; i--) {
+      const k = i / N, rr = (i < 2 ? 1.5 + i * 0.4 : 2.2) * (1 - 0.3 * k) * (1 + 0.13 * Math.sin(anim * 2.4 - i * 0.9));
+      const x = pts[i][0], y = pts[i][1];
+      c.fillStyle = flash ? '#fff' : ((i >= 5 && i <= 7) ? '#e3c4b2' : lg(c, x, y - rr, x, y + rr, [[0, '#fbf5ec'], [0.6, '#efe5d6'], [1, '#d9c3b4']]));
+      c.beginPath(); c.arc(x, y, rr, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(150,115,95,.35)'; c.lineWidth = 0.4; c.stroke();
+      if (i > 1 && (i & 1) === 0) {
+        c.strokeStyle = 'rgba(120,90,70,.45)'; c.lineWidth = 0.35;                              // щетинки по бокам
+        for (let s = -1; s <= 1; s += 2) { c.beginPath(); c.moveTo(x, y + s * rr); c.lineTo(x - 0.7, y + s * (rr + 0.9)); c.stroke(); }
+      }
+    }
+    c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.ellipse(-2, pts[2][1] - 1, 3, 0.5, 0, 0, TAU); c.fill();
+    c.fillStyle = '#e9c7b8'; c.beginPath(); c.ellipse(1.7, pts[0][1], 1.5, 1.0, 0, 0, TAU); c.fill();   // головная лопасть
+  }
+
+  function drawCreature(c, type, x, y, ang, sc, anim, flash) {
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(sc, sc);
+    if (type === 'centipede') modelCentipede(c, anim, flash);
+    else if (type === 'worm') modelWorm(c, anim, flash);
+    else modelDwarf(c, anim, flash);
+    c.restore();
+  }
+
+  // Восклицательный знак над существом
+  function mark(x, y, col) {
+    const k = 1 + Math.sin(T * 12) * 0.08;
+    g.save(); g.translate(x, y); g.scale(k, k);
+    g.textAlign = 'center'; g.font = 'bold 22px system-ui, sans-serif';
+    g.lineWidth = 4; g.strokeStyle = '#000'; g.fillStyle = col;
+    g.strokeText('!', 0, 0); g.fillText('!', 0, 0);
+    g.restore();
   }
 
   function hpBar(x, y, w, v, col) {
@@ -550,9 +709,10 @@
     g.beginPath();
     for (const t of W.tufts) {
       if (!inView(t.x, t.y, 20)) continue;
+      const sway = Math.sin(T * 1.5 + t.x * 0.013 + t.y * 0.007) * (1.2 + A.Weather.wind * 2.4) * t.s;
       for (let i = -1; i <= 1; i++) {
         g.moveTo(t.x + i * 2.2 * t.s, t.y);
-        g.lineTo(t.x + i * 4.2 * t.s + Math.cos(t.a) * 2, t.y - 8 * t.s);
+        g.lineTo(t.x + i * 4.2 * t.s + Math.cos(t.a) * 2 + sway, t.y - 8 * t.s);
       }
     }
     g.stroke();
@@ -616,6 +776,25 @@
     }
   }
 
+  // Гнездо красных муравьёв: тёмный красно-бурый холм (после победы над колонией — разорённый)
+  function drawRedNest() {
+    const R = W.redNest, alive = A.Red.alive();
+    if (!inView(R.x, R.y, 140)) return;
+    const grad = g.createRadialGradient(R.x - 8, R.y - 10, 6, R.x, R.y, R.r + 30);
+    if (alive) { grad.addColorStop(0, '#b85a36'); grad.addColorStop(0.7, '#843a22'); grad.addColorStop(1, '#52200f'); }
+    else { grad.addColorStop(0, '#8a7a68'); grad.addColorStop(0.7, '#665849'); grad.addColorStop(1, '#43392f'); }
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(R.x + 4, R.y + 8, R.r + 30, R.r + 22, 0, 0, TAU); g.fill();
+    g.fillStyle = grad; g.beginPath(); g.arc(R.x, R.y, R.r + 26, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(40,12,5,.5)'; g.lineWidth = 2;
+    for (let i = 1; i <= 3; i++) { g.beginPath(); g.arc(R.x, R.y, R.r + 26 - i * 9, 0, TAU); g.stroke(); }
+    g.fillStyle = '#1a0a06'; g.beginPath(); g.ellipse(R.x, R.y, 19, 14, 0, 0, TAU); g.fill();
+    g.fillStyle = alive ? '#b05a34' : '#6f6254';
+    for (let i = 0; i < 11; i++) {                                                             // хвоинки и камешки на куполе
+      const a = i * 0.62 + 0.2, r = R.r + 2 + (i % 4) * 6;
+      g.beginPath(); g.arc(R.x + Math.cos(a) * r, R.y + Math.sin(a) * r, 2.5 + (i % 3), 0, TAU); g.fill();
+    }
+  }
+
   function drawNodes(time) {
     const S = C.ITEM_SCALE, P = E.player;
     for (const n of W.nodes) {
@@ -623,7 +802,7 @@
       const bob = Math.sin(time * 2 + n.bob) * 0.8;
       g.fillStyle = 'rgba(0,0,0,.2)';
       g.beginPath(); g.ellipse(n.x, n.y + 7 * S * 0.8, 8 * S, 3.2 * S, 0, 0, TAU); g.fill();
-      drawItem(g, n.type, n.x, n.y + bob, S, n.sub);
+      g.save(); g.translate(n.x, n.y + bob); g.rotate(Math.sin(time * 1.2 + n.bob) * 0.05 * (1 + A.Weather.wind)); drawItem(g, n.type, 0, 0, S, n.sub); g.restore();
     }
     // сколько раз ещё можно добыть — показываем, только когда игрок касается ресурса
     if (P.near && !P.carry) {
@@ -691,7 +870,12 @@
       c.fillStyle = a.kind === 'soldier' ? '#ff8a5c' : '#101010';
       c.beginPath(); c.arc(a.x, a.y, px(2), 0, TAU); c.fill();
     }
-    for (const sp of E.spiders) drawSpider(c, sp.x, sp.y, sp.ang, px(0.3), sp.anim, false);      // существа — модельки
+    const MAPS = { dwarf: 0.75, centipede: 0.17, worm: 0.26 };
+    for (const sp of E.spiders) drawCreature(c, sp.type, sp.x, sp.y, sp.ang, px(MAPS[sp.type]), sp.anim, false);      // существа — модельки
+    const rn = W.redNest;                                          // гнездо красных муравьёв
+    c.fillStyle = A.Red.alive() ? '#a5482c' : '#6e6256'; c.strokeStyle = '#2a0f08'; c.lineWidth = px(1.1);
+    c.beginPath(); c.arc(rn.x, rn.y, px(5.5), 0, TAU); c.fill(); c.stroke();
+    for (const u of A.Red.list()) { if (u.queen) continue; c.fillStyle = '#c23a2a'; c.beginPath(); c.arc(u.x, u.y, px(1.9), 0, TAU); c.fill(); }
     const P = E.player;
     c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = px(1.3);
     c.beginPath(); c.arc(P.x, P.y, px(4.2), 0, TAU); c.fill(); c.stroke();
@@ -729,6 +913,7 @@
   A.fade = 0;
 
   A.render = function (time) {
+    T = time;
     if (A.inside) {
       A.Inside.render(time);
       miniFrame++;
@@ -747,6 +932,7 @@
     drawGround(time);
     drawDecor();
     drawNest();
+    drawRedNest();
     drawNodes(time);
 
     for (const a of E.ants) {
@@ -756,31 +942,50 @@
       if (a.hp < a.maxhp) hpBar(a.x, a.y - (sol ? 17 : 13), sol ? 20 : 15, a.hp / a.maxhp, '#ff8a5c');
     }
 
+    // красные муравьи
+    for (const u of A.Red.list()) {
+      if (!inView(u.x, u.y, 60)) continue;
+      const sol = u.kind === 'rsoldier';
+      drawAnt(g, u.x, u.y, u.ang, u.queen ? 0.85 : (sol ? 0.95 : 0.85), u.kind, u.anim, { flash: u.flash > 0, still: !!u.queen });
+      if (u.hp < u.maxhp || u.queen) hpBar(u.x, u.y - (u.queen ? 26 : 17), u.queen ? 34 : 20, u.hp / u.maxhp, '#ff4a3a');
+      if (u.state === 'alert' || u.state === 'chase') mark(u.x, u.y - 24, '#ff3b30');
+    }
+
+    // существа
     for (const sp of E.spiders) {
-      if (!inView(sp.x, sp.y, 50)) continue;
-      drawSpider(g, sp.x, sp.y, sp.ang, 1.45, sp.anim, sp.flash > 0);
-      if (sp.hp < sp.maxhp) hpBar(sp.x, sp.y - 34, 30, sp.hp / sp.maxhp, '#ff5a4a');
-      if (sp.state === 'chase') {
-        g.textAlign = 'center';
-        g.font = 'bold 20px system-ui, sans-serif';
-        g.lineWidth = 4; g.strokeStyle = '#000'; g.fillStyle = '#ff3b30';
-        g.strokeText('!', sp.x, sp.y - 42); g.fillText('!', sp.x, sp.y - 42);
-      }
+      const d = C.CREATURES[sp.type];
+      if (!inView(sp.x, sp.y, 130)) continue;
+      drawCreature(g, sp.type, sp.x, sp.y, sp.ang, d.scale, sp.anim, sp.flash > 0);
+      if (sp.hp < sp.maxhp) hpBar(sp.x, sp.y - 26, 28, sp.hp / sp.maxhp, '#ff5a4a');
+      if (sp.state === 'alert') mark(sp.x, sp.y - 30, '#ffd23a');                // заметил: восклицательный знак
+      else if (sp.state === 'chase') mark(sp.x, sp.y - 30, '#ff3b30');
     }
 
     // игрок — точно такого же размера и вида, как рабочий муравей
+    if (!A.started) drawPreviewAnts();
     const P = E.player;
-    drawAnt(g, P.x, P.y, P.ang, 0.85, 'worker', P.anim, { carry: P.carry, sub: P.carrySub, flash: P.flash > 0, still: !P.moving });
-    if (P.hp < P.maxhp) hpBar(P.x, P.y - 16, 22, P.hp / P.maxhp, '#6fe36a');
-    if (P.gnode && P.gather > 0) hpBar(P.x, P.y - (P.hp < P.maxhp ? 24 : 16), 22, P.gather, '#ffd56b');   // полоска сбора
+    if (A.started) drawAnt(g, P.x, P.y, P.ang, 0.85, 'worker', P.anim, { carry: P.carry, sub: P.carrySub, flash: P.flash > 0, still: !P.moving });
+    if (A.started && P.hp < P.maxhp) hpBar(P.x, P.y - 16, 22, P.hp / P.maxhp, '#6fe36a');
+    if (A.started && P.gnode && P.gather > 0) hpBar(P.x, P.y - (P.hp < P.maxhp ? 24 : 16), 22, P.gather, '#ffd56b');   // полоска сбора
 
     drawFx();
     drawNight();
+    A.Weather.draw(g, cam, time);
 
     miniFrame++;
     if (miniFrame % 4 === 0) drawMini();
     drawFade();
   };
+
+  // Муравьи на заставке: ходят вокруг гнезда, один несёт листок
+  function drawPreviewAnts() {
+    for (let i = 0; i < 6; i++) {
+      const dir = i % 2 ? 1 : -1, a = T * 0.32 * dir + i * 1.05, r = 120 + i * 26;
+      const x = N.x + Math.cos(a) * r, y = N.y + Math.sin(a) * r * 0.8;
+      const ang = Math.atan2(Math.cos(a) * 0.8 * dir, -Math.sin(a) * dir);
+      drawAnt(g, x, y, ang, i === 5 ? 0.95 : 0.85, i === 5 ? 'soldier' : 'worker', T * 6 + i, { carry: i === 2 ? 'leaf' : null, sub: 'maple' });
+    }
+  }
 
   function drawFade() {
     if (A.fade <= 0) return;
@@ -789,5 +994,5 @@
     g.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  A.gfx = { g: g, cam: cam, canvas: canvas, drawAnt: drawAnt, drawItem: drawItem, drawSpider: drawSpider, drawLarva: drawLarva };
+  A.gfx = { g: g, cam: cam, canvas: canvas, drawAnt: drawAnt, drawItem: drawItem, drawCreature: drawCreature, drawLarva: drawLarva };
 })(window.AWE);

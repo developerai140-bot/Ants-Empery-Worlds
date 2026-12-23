@@ -25,6 +25,31 @@
     if (A.state.seenLog !== A.VERSION) setTimeout(function () { A.UI.toast(A.t('toast_newver', A.VERSION)); }, 1500);
   }
 
+  // Кнопка «Играть»: заставка → экран загрузки → игра
+  const TIPS = ['tip1', 'tip2', 'tip3', 'tip4', 'tip5', 'tip6'];
+  function play() {
+    if (A.started || A.loading) return;
+    A.loading = true;
+    if (A.state.settings.fullscreen) A.Display.enter();     // полноэкранный режим нужно запрашивать прямо по нажатию
+    A.Audio.init();
+    $('title').classList.add('gone');
+    $('loading').classList.remove('hidden');
+    $('ld-tip').textContent = A.t(TIPS[Math.floor(Math.random() * TIPS.length)]);
+    const steps = ['ld_island', 'ld_nest', 'ld_ants', 'ld_weather'];
+    let pct = 0, started = false;
+    const timer = setInterval(function () {
+      pct += 2 + Math.random() * 3;
+      $('ld-bar').style.width = Math.min(100, pct) + '%';
+      $('ld-text').textContent = A.t(steps[Math.min(steps.length - 1, Math.floor(pct / 26))]) + '…';
+      if (pct >= 55 && !started) { started = true; startGame(); }
+      if (pct >= 100) {
+        clearInterval(timer);
+        $('loading').classList.add('fade');
+        setTimeout(function () { $('loading').classList.add('hidden'); $('loading').classList.remove('fade'); A.loading = false; }, 500);
+      }
+    }, 45);
+  }
+
   function afkReport(r) {
     if (!r) return;
     const parts = [];
@@ -43,6 +68,8 @@
     A.updateCamera();
     A.UI.setGatherReady(!!E.player.near);
     A.UI.setDropVisible(!!E.player.carry);
+    A.UI.setQueenVisible(!!(A.inside && A.queenNear));
+    A.Weather.update(dt);
 
     uiTimer -= dt;
     if (uiTimer <= 0) {
@@ -65,6 +92,7 @@
     const dt = Math.max(0.004, Math.min(0.05, dtS));
     clock += raw;
     if (A.running) update(dt);
+    else { A.Weather.update(dt); A.updateCamera(); }              // на заставке: мир живёт, погода меняется, камера облетает гнездо
     A.render(clock);
     requestAnimationFrame(frame);
   }
@@ -74,6 +102,7 @@
     A.lang = A.state.settings.lang === 'en' ? 'en' : 'ru';
 
     A.World.init(A.state.nodes);
+    A.Red.init();
     E.initPlayer();
     const sp = A.state.player;               // положение игрока из сохранения
     if (sp && !A.World.blocked(sp.x, sp.y, 8)) {
@@ -105,7 +134,7 @@
 
     // заставка
     if (A.Save.has()) $('btn-new').classList.remove('hidden');
-    $('btn-play').addEventListener('click', startGame);
+    $('btn-play').addEventListener('click', play);
     $('btn-new').addEventListener('click', function () {
       if (!A.UI.newArmed) {
         A.UI.newArmed = true;

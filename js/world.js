@@ -2,6 +2,7 @@
   'use strict';
 
   const C = A.C, N = C.NEST;
+  const RN = { x: C.CENTER.x + C.RED.dx, y: C.CENTER.y + C.RED.dy, r: C.RED.r };   // гнездо красных муравьёв
   const S = C.SHAPE, CE = C.CENTER, TAU = Math.PI * 2;
 
   function mulberry(seed) {
@@ -16,7 +17,7 @@
 
   const W = A.World = {
     ponds: [], rocks: [], tufts: [], flowers: [], patches: [], nodes: [],
-    nodeId: 1, spawnT: 0, poly: [],
+    nodeId: 1, spawnT: 0, poly: [], redNest: RN,
     bb: { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }
   };
 
@@ -141,7 +142,7 @@
     for (let i = 0, tries = 0; i < 60 && tries < 2500; tries++) {
       const r = 18 + R() * 24, x = rx(), y = ry();
       if (W.blocked(x, y, r + 30)) continue;
-      if (Math.hypot(x - N.x, y - N.y) < 300) continue;
+      if (Math.hypot(x - N.x, y - N.y) < 300 || Math.hypot(x - RN.x, y - RN.y) < 260) continue;
       let ok = true;
       for (const o of W.rocks) if (Math.hypot(x - o.x, y - o.y) < o.r + r + 30) { ok = false; break; }
       if (!ok) continue;
@@ -171,7 +172,7 @@
       for (const n of saved) {
         if (!n || !C.LIMITS[n.type] || !(n.amount > 0)) continue;
         const sub = n.sub || (n.type === 'mushroom' ? 'amanita' : null);     // грибы из сохранения 0.4 без вида — мухоморы
-        const nn = W.addNode(n.type, sub, n.x, n.y, n.amount, n.max);
+        const nn = W.addNode(n.type, sub, n.x, n.y, n.amount, n.max, !!n.cap);
         nn.id = W.nodeId - 1;
       }
     }
@@ -197,14 +198,29 @@
     for (const l of list) { if (r < l.chance) return l; r -= l.chance; }
     return list[0];
   }
+  // Точка у гнезда красных муравьёв: так создаются захваченные источники
+  W.randPointRed = function () {
+    const rg = C.RED.ring;
+    for (let i = 0; i < 160; i++) {
+      const a = Math.random() * TAU, r = rg[0] + Math.random() * (rg[1] - rg[0]);
+      const x = RN.x + Math.cos(a) * r, y = RN.y + Math.sin(a) * r;
+      if (W.blocked(x, y, 40) || Math.hypot(x - N.x, y - N.y) < 600) continue;
+      let ok = true;
+      for (const n of W.nodes) if (Math.hypot(n.x - x, n.y - y) < 300) { ok = false; break; }
+      if (ok) return { x: x, y: y };
+    }
+    return null;
+  };
+  W.capCount = function (type) { let c = 0; for (const n of W.nodes) if (n.type === type && n.cap) c++; return c; };
+
   W.rollLeaf = function () { return roll(C.LEAVES); };
   W.rollMushroom = function () { return roll(C.MUSHROOMS); };
 
   function randInt(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
 
-  W.addNode = function (type, sub, x, y, amount, max) {
+  W.addNode = function (type, sub, x, y, amount, max, cap) {
     const n = {
-      id: W.nodeId++, type: type, sub: sub || null, x: x, y: y, amount: amount, max: max || amount,
+      id: W.nodeId++, type: type, sub: sub || null, x: x, y: y, amount: amount, max: max || amount, cap: !!cap,
       removed: false, bob: Math.random() * 6
     };
     n.hr = C.HIT_R[n.sub || type];
@@ -216,17 +232,21 @@
 
   // Создаёт один ресурс нужного типа
   W.spawnNode = function (type) {
-    const p = W.randPoint();
+    // один лист и орех лежат у красных муравьёв (захвачены), остальное — у нашего гнезда
+    const wantCap = (type === 'leaf' && W.capCount('leaf') < 1) || (type === 'nut' && W.capCount('nut') < 1);
+    let cap = false, p = null;
+    if (wantCap) { p = W.randPointRed(); cap = !!p; }
+    if (!p) p = W.randPoint();
     if (!p) return false;
     if (type === 'leaf') {
       const l = W.rollLeaf(), amt = randInt(l.min, l.max);
-      W.addNode('leaf', l.id, p.x, p.y, amt);
+      W.addNode('leaf', l.id, p.x, p.y, amt, amt, cap);
     } else if (type === 'mushroom') {
       const m = W.rollMushroom(), amt = randInt(m.min, m.max);
-      W.addNode('mushroom', m.id, p.x, p.y, amt);
+      W.addNode('mushroom', m.id, p.x, p.y, amt, amt, cap);
     } else {
       const rg = C.AMOUNT[type], amt = randInt(rg[0], rg[1]);
-      W.addNode(type, null, p.x, p.y, amt);
+      W.addNode(type, null, p.x, p.y, amt, amt, cap);
     }
     return true;
   };

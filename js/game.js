@@ -111,20 +111,34 @@
   A.antCount = function () { return A.Ent.ants.length; };                // живые муравьи
   A.antTotal = function () { return A.Ent.ants.length + A.state.larvae.length; };
 
-  // Заказ муравья: деньги списываются, у королевы появляется личинка
+  function newLarva(kind) {
+    const s = A.state, p = A.Inside.queenPoint();
+    s.larvae.push({ id: s.larvaId++, kind: kind, t: C.ANT[kind].time, total: C.ANT[kind].time, loc: 'floor', x: p.x, y: p.y, held: false });
+    A.Save.mark();
+  }
+
+  // Солдат заказывается в меню «Армия»: деньги списываются, у королевы появляется личинка
   A.orderAnt = function (kind) {
     const s = A.state, def = C.ANT[kind];
-    if (kind === 'soldier' && !A.soldierLevel()) { A.UI.toast(A.t('toast_soldier_locked')); return false; }
-    const cap = kind === 'worker' ? A.workerCap() : A.soldierCap();
-    if (A.count(kind) + A.larvaCount(kind) >= cap) { A.UI.toast(A.t(kind === 'worker' ? 'toast_workers_full' : 'toast_soldiers_full')); return false; }
+    if (kind !== 'soldier') return false;                 // рабочих теперь создаёт королева, когда ей приносят еду
+    if (!A.soldierLevel()) { A.UI.toast(A.t('toast_soldier_locked')); return false; }
+    if (A.count(kind) + A.larvaCount(kind) >= A.soldierCap()) { A.UI.toast(A.t('toast_soldiers_full')); return false; }
     if (!A.canAfford(def.cost)) { A.UI.toast(A.t('toast_nores')); return false; }
     A.pay(def.cost);
-    const p = A.Inside.queenPoint();
-    s.larvae.push({ id: s.larvaId++, kind: kind, t: def.time, total: def.time, loc: 'floor', x: p.x, y: p.y, held: false });
+    newLarva(kind);
     A.Audio.click();
-    A.Save.mark();
     A.UI.toast(A.t('toast_larva'));
     if (!s.flags.h6) { s.flags.h6 = true; A.UI.hint(A.t('hint6'), 12000); }
+    return true;
+  };
+
+  // Принесли еду королеве: она откладывает личинку рабочего. Возвращает true, если еда принята
+  A.feedQueen = function () {
+    if (A.count('worker') + A.larvaCount('worker') >= A.workerCap()) { A.UI.toast(A.t('toast_workers_full')); return false; }
+    newLarva('worker');
+    A.Audio.deliver();
+    A.UI.toast(A.t('toast_larva'));
+    if (!A.state.flags.h6) { A.state.flags.h6 = true; A.UI.hint(A.t('hint6'), 12000); }
     return true;
   };
 
@@ -192,12 +206,12 @@
       let n = Math.floor(w * sec * C.AFK.rate);
       n = Math.min(n, Math.max(0, A.storeCap(t) - s.res[t]));
       let left = 0;
-      for (const nd of W.nodes) if (nd.type === t) left += nd.amount;
+      for (const nd of W.nodes) if (nd.type === t && !(nd.cap && A.Red.alive())) left += nd.amount;
       n = Math.min(n, left);
       if (n <= 0) return;
       let need = n;
       for (const nd of W.nodes.slice()) {
-        if (nd.type !== t || need <= 0) continue;
+        if (nd.type !== t || need <= 0 || (nd.cap && A.Red.alive())) continue;
         const take = Math.min(nd.amount, need);
         nd.amount -= take; need -= take;
         if (nd.amount <= 0) W.removeNode(nd);
@@ -209,14 +223,11 @@
     return rep;
   };
 
-  A.questProgress = function (q) {
-    if (q.stat === 'ants') return A.Ent.ants.length;
-    return A.state.stats[q.stat] || 0;
-  };
+  A.questProgress = function (q) { return A.state.rooms[q.room] || 0; };
 
   A.claimQuest = function (id) {
     const q = C.QUESTS.find(function (x) { return x.id === id; });
-    if (!q || A.state.claimed[id] || A.questProgress(q) < q.target) return false;
+    if (!q || A.state.claimed[id] || A.questProgress(q) < q.level) return false;
     for (const k in q.reward) if (!A.storeCap(k)) { A.UI.toast(A.t('toast_nostore', A.t('res_' + k))); return false; }
     A.state.claimed[id] = true;
     for (const k in q.reward) A.addRes(k, q.reward[k]);

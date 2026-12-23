@@ -1,4 +1,4 @@
-ANTS WORLD EMPERY  (Alpha 0.5)
+ANTS WORLD EMPERY  (Alpha 0.6)
 2D top-down ant colony game for phones. Runs in any modern browser.
 
 HOW TO RUN
@@ -10,40 +10,34 @@ HOW TO RUN
 
 CONTROLS
 - Joystick (bottom-left): move. On a computer: WASD / arrows.
-- Gather button (bottom-right): appears ONLY while you touch a resource. HOLD it until the bar fills
-  (on a computer: hold Space or E). One hold = 1 unit.
-- Flag: soldiers follow you / guard the nest. On a computer: R.
-- Menu buttons (top-left): Colony, Army, Bestiary, Quests, Settings.
-- Minimap (top-right) shows the area around you. Tap it to open the full map (on a computer: M).
-- The player cannot attack. Run to the nest or call soldiers when a spider chases you.
+- Gather button (bottom-right): appears ONLY while you touch a resource. HOLD it until the bar fills (Space or E).
+- Trash button (or Q): drop what you carry. Flag (R): call up to 10 soldiers.
+- Crown button: appears next to the queen inside the anthill; opens the Rooms menu.
+- Zoom: +/- buttons, two-finger pinch or the mouse wheel (+/- keys).
+- Minimap (top-right) shows the area around you, tap it for the full map (M). Settings are the gear next to it.
+- Menu (top-left): Army, Worker assignment, Bestiary, Quests. Tap the ant icon at the top to see all your ants.
 
 GAMEPLAY
-- Colony menu: storage chambers (leaf, mushroom, nut), Queen chamber (5 levels) and Crèche (10 levels). Build time is real time
-  and keeps running while the game is closed. Start: build the Mushroom chamber (free, 1 second).
-- To store loot walk onto the dark hole in the middle of the nest: you enter the anthill. Carry the loot to the chamber of its
-  resource. Walk to the bright circle at the top to leave. Use the trash button (or Q) to drop a wrong resource or larva.
-- Ants: Army menu orders an ant (worker 1 mushroom; soldier 20 nuts + 10 mushrooms). A LARVA appears at the queen.
-  It hatches by itself (worker 1 min, soldier 2 min 30 s). Inside the anthill walk up to a larva and hold the button to pick it up,
-  carry it to the Crèche: there it hatches faster (+1% ... +45%).
-- The Queen chamber sets the worker limit (5/10/20/40/50) and unlocks soldiers (level 2+). Soldier limit = half of the worker limit.
-- Newborn workers run around the queen room until you assign them (menu with the compass icon: Worker assignment).
-  Assigned workers go out, gather the chosen resource and carry it into the anthill to the right chamber.
-  A worker taken off a resource runs around the nest on the surface. Soldiers go out at once and guard the nest.
-- Tap the ant icon at the top to see how many ants you have (workers, soldiers, larvae).
-- Assigned workers keep gathering while the game is closed or minimised (about 1 item per 30 s per worker, max 12 h).
-- Only 4 resources exist at once: 2 leaves, 1 nut, 1 mushroom (3 leaf kinds, 3 mushroom kinds). Each can be gathered 300-1000 times.
-- The creature (spider) kills any ant or you with one bite and chases 10% faster than the player. Only one creature at a time,
-  a new one no more often than once per 5 minutes. The anthill and the area around the nest are safe.
-- Bestiary: Plants (Leaves, Mushrooms, Nuts) and Creatures. Tap a picture to read the full description.
-- Settings: Update log (a red dot shows an unread new version), saving, save code.
+- Rooms are built and upgraded next to the QUEEN (walk into the anthill through the dark hole in the nest). Build time is real time.
+  Start: build the Mushroom chamber (free, 1 second).
+- Workers: bring ANY food to the queen and she lays a worker larva. Soldiers (up to 50, unlocked at Queen chamber level 2)
+  are ordered in the Army menu. Larvae can be carried to the Crèche to hatch faster.
+- Newborn workers run around the queen room until you assign them. Unassigned after being assigned: they run around the nest.
+- Worker assignment: use +/- or type the number. Assigned workers also gather while the game is closed.
+- Creatures: one at a time, a new one 12 hours AFTER the last is killed. A hunter notices you ("!"), chases after 3 seconds,
+  kills with one bite and rests 1.5 s after a kill. Leave its view and it calms down. The anthill and nest area are safe.
+- Red ants hold a leaf and a nut near their nest. Kill their queen (soldiers + rally flag) to free the sources; the colony
+  comes back after 24 hours.
+- Weather: clear, cloudy, rain, thunderstorm, fog.
+- Quests: build or upgrade rooms. Rewards are mushrooms.
+- Only ants were reset in 0.5; in 0.6 old quests were removed and the map resources were regenerated.
 
-WHAT'S NEW IN ALPHA 0.5
-- Update log, Drop button, resource and creature models on the map and minimap.
-- Bestiary sections Leaves / Mushrooms / Nuts; porcini, birch bolete, fly agaric.
-- Nursery and Barracks removed; Queen chamber and Crèche added.
-- Larvae, ants born in the queen room, workers carry loot inside, assignment menu, Ants window.
-- AFK gathering, one-hit creature, creature 10% faster than the player.
-- Only ants were reset by this update; resources, chambers and quests are kept.
+WHAT'S NEW IN ALPHA 0.6
+- Weather, new resource textures, new speeds (player 121.5, worker -10%, soldier -5%).
+- Rooms menu replaced by the queen. Workers made by feeding the queen. Soldier cap 50, rally 10.
+- New creatures (dwarf spider, soil centipede, enchytraeid worm), creature groups in the Bestiary, new alert/chase behaviour.
+- Red ant colony. Room quests. Zoom. Update log with version buttons. New title screen and loading screen.
+- Settings moved next to the map, new button and menu style, better animations and shorter antennae.
 
 FILES
 index.html        page
@@ -57,7 +51,10 @@ js/display.js     fullscreen, landscape, rotation fallback
 js/input.js       joystick and buttons
 js/world.js       map shape, obstacles, resources
 js/game.js        rules (upgrades, orders, quests)
-js/entities.js    player, ants, spiders, AI
+js/entities.js    player, ants, creatures, AI
+js/red.js         red ant colony
+js/weather.js     weather effects
+js/changelog.js   update log data
 js/inside.js      the anthill interior (tunnels, chambers)
 js/render.js      drawing and ant models
 js/ui.js          menus

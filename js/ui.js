@@ -9,7 +9,7 @@
   let sheet, body, title, backdrop, toasts, hintEl;
   const hudCache = {};
 
-  // Что показывает бестиарий. Растения: Листья, Грибы, Орехи. Существа: паук
+  // Что показывает бестиарий. Растения: Листья, Грибы, Орехи. Существа: группы (пока заполнены не все)
   const BEST = {
     leaves: [
       { id: 'pine', kind: 'leaf:pine', leaf: 'pine' },
@@ -21,14 +21,18 @@
       { id: 'leccinum', kind: 'mushroom:leccinum', mush: 'leccinum' },
       { id: 'amanita', kind: 'mushroom:amanita', mush: 'amanita' }
     ],
-    nuts: [
-      { id: 'nut', kind: 'nut', amount: 'nut' }
-    ],
-    creatures: [
-      { id: 'spider', kind: 'spider' }
-    ]
+    nuts: [{ id: 'nut', kind: 'nut', amount: 'nut' }],
+    arachnids: [{ id: 'dwarf', kind: 'dwarf', creature: 'dwarf' }],
+    centipedes: [{ id: 'centipede', kind: 'centipede', creature: 'centipede' }],
+    crustaceans: [],
+    worms: [{ id: 'worm', kind: 'worm', creature: 'worm' }],
+    molluscs: [],
+    flyers: [],
+    insects: []
   };
-  function bestList() { return (UI.bestTab || 'plants') === 'creatures' ? BEST.creatures : BEST[UI.bestSub || 'leaves']; }
+  const SUBS = { plants: ['leaves', 'mushrooms', 'nuts'], creatures: ['arachnids', 'centipedes', 'crustaceans', 'worms', 'molluscs', 'flyers', 'insects'] };
+  function curSub() { const tab = UI.bestTab || 'plants'; UI.subs = UI.subs || { plants: 'leaves', creatures: 'arachnids' }; return UI.subs[tab]; }
+  function bestList() { return BEST[curSub()]; }
 
   function setText(id, v) {
     if (hudCache[id] === v) return;
@@ -68,7 +72,7 @@
     },
     army: function () {
       let h = '<p class="cap">' + A.t('army_info') + '</p>';
-      ['worker', 'soldier'].forEach(function (k) {
+      ['soldier'].forEach(function (k) {              // рабочих здесь больше нет: их создаёт королева, когда ей приносят еду
         h += '<div class="card"><div class="prev"><canvas class="ant-prev" data-kind="' + k + '" width="240" height="144"></canvas>' +
           '<div><div class="card-h"><b>' + A.t(k + 's') + '</b><span class="lv" id="n-' + k + '"></span></div><p>' + A.t(k + 's_d') + '</p></div></div>' +
           '<p class="note" id="note-' + k + '"></p>' +
@@ -83,23 +87,26 @@
       ['leaf', 'mushroom', 'nut'].forEach(function (t) {
         h += '<div class="row alrow"><div class="al-name">' + A.ICON[t] + ' ' + A.t('al_' + t) + '<small id="aln-' + t + '"></small></div>' +
           '<div class="stepper"><button class="btn sm" id="alm-' + t + '" data-act="alloc" data-arg="' + t + ':-1">−</button>' +
-          '<b id="al-' + t + '">0</b>' +
+          '<input class="numin" id="al-' + t + '" data-t="' + t + '" type="number" inputmode="numeric" min="0" value="0" aria-label="' + A.t('al_' + t) + '">' +
           '<button class="btn sm" id="alp-' + t + '" data-act="alloc" data-arg="' + t + ':1">+</button></div></div>';
       });
       return h + '</div><p class="cap">' + A.t('al_afk') + '</p>';
     },
     ants: function () { return '<div class="card" id="ants-card"></div><p class="cap">' + A.t('ants_info') + '</p>'; },
-    changelog: function () {
-      return (A.CHANGELOG[A.lang] || A.CHANGELOG.ru).map(function (e) {
-        return '<div class="card"><div class="card-h"><b>' + e.v + '</b><span class="lv">' + (e.date || '') + '</span></div><ul class="log">' +
-          e.items.map(function (i) { return '<li>' + i + '</li>'; }).join('') + '</ul></div>';
-      }).join('');
+    changelog: function () {                          // кнопки с версиями: открывается только выбранная
+      const list = A.CHANGELOG[A.lang] || A.CHANGELOG.ru;
+      const sel = Math.max(0, Math.min(UI.logSel || 0, list.length - 1)), e = list[sel];
+      return '<div class="chips">' + list.map(function (x, i) {
+        return '<button class="chip-btn' + (i === sel ? ' active' : '') + '" data-act="logsel" data-arg="' + i + '">' + x.v.replace('Alpha ', '') + '</button>';
+      }).join('') + '</div>' +
+        '<div class="card"><div class="card-h"><b>' + e.v + '</b><span class="lv">' + (e.date || '') + '</span></div><ul class="log">' +
+        e.items.map(function (i) { return '<li>' + i + '</li>'; }).join('') + '</ul></div>';
     },
     bestiary: function () {
       const tab = UI.bestTab || 'plants', list = bestList();
       const sel = UI.bestSel && list.find(function (x) { return x.id === UI.bestSel; });
       if (sel) {                                    // подробная карточка
-        let stat = '';
+        let stat = '', extra = '';
         if (sel.leaf) {
           const l = C.LEAVES.find(function (x) { return x.id === sel.leaf; });
           stat = A.t('b_stats_leaf', Math.round(l.chance * 100), l.min, l.max);
@@ -107,21 +114,22 @@
           const m = C.MUSHROOMS.find(function (x) { return x.id === sel.mush; });
           stat = A.t('b_stats_leaf', Math.round(m.chance * 100), m.min, m.max);
         } else if (sel.amount) stat = A.t('b_stats_one', C.AMOUNT[sel.amount][0], C.AMOUNT[sel.amount][1]);
+        else if (sel.creature) extra = A.t('b_' + sel.id + '_stats').split('|').map(function (x) { return '<span class="chip">' + x + '</span>'; }).join('');
         return '<button class="btn ghost back" data-act="bback">← ' + A.t('back') + '</button>' +
           '<div class="card"><canvas class="ant-prev big" data-kind="' + sel.kind + '" data-mul="2" width="480" height="288"></canvas>' +
           '<div class="card-h" style="margin-top:10px"><b>' + A.t('b_' + sel.id + '_name') + '</b></div>' +
           (stat ? '<div class="costs" style="margin-top:6px"><span class="chip gain">' + stat + '</span></div>' : '') +
+          (extra ? '<div class="costs" style="margin-top:6px">' + extra + '</div>' : '') +
           '<p>' + A.t('b_' + sel.id + '_d') + '</p></div>';
       }
       let h = '<div class="seg tabs">' +
         '<button class="btn' + (tab === 'plants' ? ' active' : '') + '" data-act="btab" data-arg="plants">' + A.t('plants') + '</button>' +
         '<button class="btn' + (tab === 'creatures' ? ' active' : '') + '" data-act="btab" data-arg="creatures">' + A.t('creatures') + '</button></div>';
-      if (tab === 'plants') {                       // подразделы растений
-        const sub = UI.bestSub || 'leaves';
-        h += '<div class="seg subtabs">' + ['leaves', 'mushrooms', 'nuts'].map(function (k) {
-          return '<button class="btn' + (sub === k ? ' active' : '') + '" data-act="bsub" data-arg="' + k + '">' + A.t('sub_' + k) + '</button>';
-        }).join('') + '</div>';
-      }
+      const cs = curSub();
+      h += '<div class="chips subtabs">' + SUBS[tab].map(function (k) {
+        return '<button class="chip-btn' + (cs === k ? ' active' : '') + '" data-act="bsub" data-arg="' + k + '">' + A.t('sub_' + k) + '</button>';
+      }).join('') + '</div>';
+      if (!list.length) return h + '<div class="empty">' + A.t('b_empty') + '</div>';
       h += '<div class="grid">';
       list.forEach(function (e) {                   // только картинка и название: подробности по нажатию
         h += '<button class="tile" data-act="bopen" data-arg="' + e.id + '" aria-label="' + A.t('b_' + e.id + '_name') + '">' +
@@ -132,7 +140,7 @@
     quests: function () {
       return C.QUESTS.map(function (q) {
         return '<div class="card" id="q-' + q.id + '">' +
-          '<div class="card-h"><b>' + A.t('q_' + q.stat, q.target) + '</b><span class="lv" id="qp-' + q.id + '"></span></div>' +
+          '<div class="card-h"><b>' + A.t('q_room', A.t('room_' + q.room), q.level) + '</b><span class="lv" id="qp-' + q.id + '"></span></div>' +
           '<div class="bar"><i id="qb-' + q.id + '"></i></div>' +
           '<div class="row"><span class="costs">' + rewardHTML(q.reward) + '</span>' +
           '<button class="btn" id="qbtn-' + q.id + '" data-act="claim" data-arg="' + q.id + '">' + A.t('claim') + '</button></div>' +
@@ -189,10 +197,9 @@
       });
     },
     army: function () {
-      ['worker', 'soldier'].forEach(function (k) {
-        const cap = k === 'worker' ? A.workerCap() : A.soldierCap();
-        const have = A.count(k), lar = A.larvaCount(k);
-        const locked = k === 'soldier' && !A.soldierLevel();
+      ['soldier'].forEach(function (k) {
+        const cap = A.soldierCap(), have = A.count(k), lar = A.larvaCount(k);
+        const locked = !A.soldierLevel();
         setTxt('n-' + k, locked ? '🔒' : have + (lar ? ' (+' + lar + ')' : '') + ' / ' + cap);
         setTxt('note-' + k, locked ? A.t('soldier_locked') : (have + lar >= cap ? A.t('army_full') : ''));
         setHTML('acost-' + k, costHTML(C.ANT[k].cost));
@@ -204,7 +211,8 @@
       const sum = al.leaf + al.mushroom + al.nut, free = Math.max(0, w - sum);
       setTxt('al-free', A.t('al_free', free));
       ['leaf', 'mushroom', 'nut'].forEach(function (t) {
-        setTxt('al-' + t, al[t]);
+        const inp = $('al-' + t);
+        if (inp && document.activeElement !== inp && inp.value !== String(al[t])) inp.value = al[t];
         setDisabled('alm-' + t, al[t] <= 0);
         setDisabled('alp-' + t, free <= 0);
         setTxt('aln-' + t, !A.storeCap(t) ? A.t('al_nostore') : (A.storeFree(t) ? '' : A.t('al_full')));
@@ -226,16 +234,16 @@
     changelog: function () { /* статичная страница */ },
     quests: function () {
       C.QUESTS.forEach(function (q) {
-        const pr = Math.min(q.target, A.questProgress(q));
+        const pr = Math.min(q.level, A.questProgress(q));
         const done = !!A.state.claimed[q.id];
-        setTxt('qp-' + q.id, pr + ' / ' + q.target);
+        setTxt('qp-' + q.id, pr + ' / ' + q.level);
         const b = $('qb-' + q.id);
-        if (b) b.style.width = Math.round(pr / q.target * 100) + '%';
+        if (b) b.style.width = Math.round(pr / q.level * 100) + '%';
         const btn = $('qbtn-' + q.id);
         if (btn) {
           const txt = done ? A.t('claimed') : A.t('claim');
           if (btn.textContent !== txt) btn.textContent = txt;
-          setDisabled('qbtn-' + q.id, done || pr < q.target);
+          setDisabled('qbtn-' + q.id, done || pr < q.level);
         }
       });
     },
@@ -270,7 +278,8 @@
       A.Save.mark();
       A.Audio.click();
     },
-    bsub: function (k) { UI.bestSub = k; UI.bestSel = null; UI.openSheet('bestiary', true); },
+    bsub: function (k) { UI.subs = UI.subs || { plants: 'leaves', creatures: 'arachnids' }; UI.subs[UI.bestTab || 'plants'] = k; UI.bestSel = null; UI.openSheet('bestiary', true); },
+    logsel: function (i) { UI.logSel = parseInt(i, 10) || 0; UI.openSheet('changelog', true); },
     openlog: function () { UI.openSheet('changelog'); },
     bopen: function (id) { UI.bestSel = id; UI.openSheet('bestiary', true); },
     bback: function () { UI.bestSel = null; UI.openSheet('bestiary', true); },
@@ -363,7 +372,14 @@
     });
     setText('r-ants', String(A.antCount()));
     UI.syncLogDot();
-    setText('r-clock', A.inside ? '⛏️' : (A.night > 0.5 ? '🌙' : '☀️'));
+    setText('r-clock', A.inside ? '⛏️' : A.Weather.icon());
+    // существо на карте или время до следующего
+    const cr = A.Ent.spiders[0];
+    if (cr) { setText('cr-ic', { arachnid: '🕷️', centipede: '🐛', worm: '🪱' }[C.CREATURES[cr.type].group] || '🕷️'); setText('cr-txt', A.t('cr_on_map')); }
+    else {
+      const left = Math.max(0, (s.creatureEnd - Date.now()) / 1000), h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), x = Math.floor(left % 60);
+      setText('cr-ic', '⏳'); setText('cr-txt', h + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'));
+    }
   };
 
   // ---------- полная карта ----------
@@ -403,6 +419,14 @@
     const b = document.querySelector('[data-open=settings]');
     if (b) b.classList.toggle('dot', v);
     const n = $('log-new'); if (n) n.style.display = v ? '' : 'none';
+  };
+
+  // Кнопка «Комнаты» видна, пока игрок стоит рядом с королевой: здесь строят и улучшают комнаты
+  let queenVis = null;
+  UI.setQueenVisible = function (v) {
+    if (queenVis === v) return;
+    queenVis = v;
+    $('btn-queen').classList.toggle('off', !v);
   };
 
   // Кнопка «Выбросить» видна, пока что-то несёшь
@@ -453,6 +477,35 @@
     document.querySelectorAll('[data-open]').forEach(function (b) {
       b.addEventListener('click', function () { UI.openSheet(b.dataset.open); });
     });
+    $('btn-queen').addEventListener('click', function () { UI.openSheet('colony'); });
+    // число рабочих на ресурсе можно вписать вручную
+    $('sheet-body').addEventListener('change', function (e) {
+      const t = e.target;
+      if (!t.classList || !t.classList.contains('numin')) return;
+      const al = A.state.alloc, key = t.dataset.t, w = A.count('worker');
+      const others = al.leaf + al.mushroom + al.nut - al[key];
+      al[key] = Math.max(0, Math.min(Math.max(0, w - others), parseInt(t.value, 10) || 0));
+      t.value = al[key];
+      A.Ent.assignJobs(); A.Save.mark();
+    });
+    $('sheet-body').addEventListener('keydown', function (e) { if (e.target.classList && e.target.classList.contains('numin') && e.key === 'Enter') e.target.blur(); });
+    $('sheet-body').addEventListener('focusin', function (e) { if (e.target.classList && e.target.classList.contains('numin')) e.target.select(); });
+
+    // масштаб: кнопки +/−, щипок двумя пальцами, колесо мыши
+    function zoomBy(k) { A.setZoom((A.state.settings.zoom || 1) * k); }
+    $('zoom-in').addEventListener('click', function () { zoomBy(1.2); A.Audio.click(); });
+    $('zoom-out').addEventListener('click', function () { zoomBy(1 / 1.2); A.Audio.click(); });
+    const cv = $('game'), pts = new Map();
+    let d0 = 0, z0 = 1;
+    function pdist() { const v = Array.from(pts.values()); return Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) || 1; }
+    cv.addEventListener('pointerdown', function (e) { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { d0 = pdist(); z0 = A.state.settings.zoom || 1; } });
+    cv.addEventListener('pointermove', function (e) {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && A.started) A.setZoom(z0 * pdist() / d0);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { cv.addEventListener(n, function (e) { pts.delete(e.pointerId); }); });
+    cv.addEventListener('wheel', function (e) { if (!A.started) return; e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
     $('mini').addEventListener('click', function () { UI.openMap(); });          // нажатие на миникарту открывает полную карту
     $('bigmap').addEventListener('click', function () { UI.closeMap(); });
     $('bigmap-close').addEventListener('click', function (e) { e.stopPropagation(); UI.closeMap(); });
@@ -461,6 +514,8 @@
 
     document.addEventListener('keydown', function (e) {
       if (e.code === 'Escape') { if (UI.mapOpen) UI.closeMap(); else if (UI.current) UI.closeSheet(); }
+      if ((e.key === '+' || e.key === '=') && A.started) A.setZoom((A.state.settings.zoom || 1) * 1.15);
+      if ((e.key === '-' || e.key === '_') && A.started) A.setZoom((A.state.settings.zoom || 1) / 1.15);
       if (e.code === 'KeyM' && A.started) { if (UI.mapOpen) UI.closeMap(); else UI.openMap(); }
     });
     body.addEventListener('click', function (e) {

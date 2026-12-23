@@ -4,6 +4,26 @@
   // Журнал обновлений: показывается в Настройках. Новые версии добавляем сверху.
   A.CHANGELOG = {
     ru: [
+      { v: 'Alpha 0.6', date: '23.12.2026', items: [
+        'Погода: ясно, облачно, дождь, гроза и туман',
+        'Улучшены текстуры и модели ресурсов; у грибов осталась только шляпка и ножка',
+        'Игрок на 10% медленнее, рабочие на 10% медленнее игрока, солдаты на 5% медленнее',
+        'Меню «Колония» убрано: комнаты строятся и улучшаются у королевы в муравейнике',
+        'Рабочих создаёт королева: принесите ей любую еду. Из Армии рабочие убраны',
+        'Существо замечает вас: «!», через 3 секунды погоня, поле зрения шире. Потеряли из виду — перестаёт. После убийства 1,5 секунды отдыхает',
+        'Существа теперь появляются раз в 12 часов, таймер идёт после убийства. Волк убран',
+        'Новые существа: карликовый паук, почвенная сколопендра, энхитреида',
+        'Бестиарий: группы существ (Паукообразные, Многоножки, Ракообразные, Черви, Моллюски, Летуны, Наземные насекомые)',
+        'Красные муравьи держат лист и орех. Убейте их королеву: колония гибнет и возрождается через сутки',
+        'Солдат до 50, созвать можно до 10 (не зависит от комнат)',
+        'Новые задания: постройка и улучшение комнат, старые удалены',
+        'Масштаб: кнопки +/−, щипок или колесо мыши',
+        'Распределение рабочих: число можно вписать вручную',
+        'Журнал обновлений с кнопками версий',
+        'Настройки перенесены к карте; новый вид кнопок и меню',
+        'Новая заставка с живым превью и экран загрузки',
+        'Улучшены анимации; усики муравьёв стали короче и аккуратнее; убраны бесполезные личинки в комнате королевы'
+      ] },
       { v: 'Alpha 0.5', date: '22.12.2026', items: [
         'Журнал обновлений в настройках',
         'Кнопка «Выбросить»: если взяли не тот ресурс или не ту личинку',
@@ -45,6 +65,26 @@
       { v: 'Alpha 0.1', date: '', items: ['Первая версия: мир, муравейник, рабочие, солдаты, пауки, задания'] }
     ],
     en: [
+      { v: 'Alpha 0.6', date: '23.12.2026', items: [
+        'Weather: clear, cloudy, rain, thunderstorm and fog',
+        'Better textures and models of resources; mushrooms keep only a cap and a stem',
+        'Player is 10% slower, workers 10% slower than the player, soldiers 5% slower',
+        'The Colony menu is gone: build and upgrade rooms next to the queen inside the anthill',
+        'The queen makes workers: bring her any food. Workers removed from the Army',
+        'A creature notices you: "!", 3 seconds later it gives chase with a wider view. Lose it and it calms down. It rests 1.5 s after a kill',
+        'Creatures now appear every 12 hours, the timer runs after a kill. The wolf spider is gone',
+        'New creatures: dwarf spider, soil centipede, enchytraeid worm',
+        'Bestiary: creature groups (Arachnids, Centipedes, Crustaceans, Worms, Molluscs, Flyers, Ground insects)',
+        'Red ants hold a leaf and a nut. Kill their queen: the colony dies and returns in a day',
+        'Up to 50 soldiers, up to 10 can be rallied (not changed by rooms)',
+        'New quests: build and upgrade rooms, old ones removed',
+        'Zoom: +/- buttons, pinch or mouse wheel',
+        'Worker assignment: type the number by hand',
+        'Update log with version buttons',
+        'Settings moved next to the map; new look of buttons and menus',
+        'New title screen with a live preview and a loading screen',
+        'Better animations; shorter, neater ant antennae; useless larvae in the queen room removed'
+      ] },
       { v: 'Alpha 0.5', date: '22.12.2026', items: [
         'Update log in Settings',
         'Drop button: for a wrong resource or a wrong larva',

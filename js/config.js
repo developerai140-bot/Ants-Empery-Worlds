@@ -3,7 +3,7 @@ window.AWE = window.AWE || {};
   'use strict';
   var C_CAP;
 
-  A.VERSION = 'Alpha 0.5';
+  A.VERSION = 'Alpha 0.6';
 
   A.C = {
     // Мир — остров неправильной формы посреди воды: радиус зависит от угла (см. shapeR)
@@ -49,11 +49,27 @@ window.AWE = window.AWE || {};
     ],
     HIT_R: { pine: 54, birch: 51, maple: 57, nut: 51, amanita: 57, leccinum: 57, boletus: 60 },
 
-    PLAYER:  { speed: 135, hp: 60, gatherTime: 1.4, radius: 7 },
-    WORKER:  { speed: 94.5, hp: 12, gather: 2.5 },
-    SOLDIER: { speed: 115, hpBase: 30, hpPerLv: 8, dmgBase: 6, dmgPerLv: 2, cd: 0.7, sight: 260 },
-    // Существо (паук): на карте не больше одного, новое появляется не чаще раза в 5 минут
-    SPIDER:  { hp: 80, speed: 62, fast: 1.1, aggro: 210, dmg: 9999, cd: 0.85, interval: 300, leash: 700, reward: 3 },   // убивает с одного удара; в погоне на 10% быстрее игрока
+    // Скорости: игрок 121,5 (на 10% меньше, чем в 0.5); рабочий на 10% медленнее игрока; солдат на 5% медленнее
+    PLAYER:  { speed: 121.5, hp: 60, gatherTime: 1.4, radius: 7 },
+    WORKER:  { speed: 109.35, hp: 12, gather: 2.5 },
+    SOLDIER: { speed: 115.4, hpBase: 30, hpPerLv: 8, dmgBase: 6, dmgPerLv: 2, cd: 0.7, sight: 260, cap: 50, rally: 10 },   // всего солдат до 50, созвать можно 10
+    // Существа: на карте одно, новое появляется через 12 часов после того, как предыдущее убито
+    CREATURE: { interval: 12 * 3600, alert: 3, cool: 1.5, fast: 1.1, leash: 700 },
+    CREATURES: {
+      dwarf:     { group: 'arachnid',  hunter: true,  hp: 12, vision: 190, chase: 300, reach: 20, reward: 2, wander: 40, w: 0.40, scale: 1.35 },
+      centipede: { group: 'centipede', hunter: true,  hp: 60, vision: 230, chase: 340, reach: 34, reward: 5, wander: 55, w: 0.35, scale: 1.0 },
+      worm:      { group: 'worm',      hunter: false, hp: 8,  vision: 0,   chase: 0,   reach: 0,  reward: 1, wander: 14, w: 0.25, scale: 1.5 }
+    },
+
+    // Колония красных муравьёв: держит два источника (лист и орех). Королеву убили — вся колония гибнет и возрождается через сутки
+    RED: {
+      dx: -1450, dy: 0, r: 46, respawn: 24 * 3600, workers: 4, soldiers: 2, queenHp: 150,
+      aggro: 190, alert: 0.8, leash: 520, ring: [330, 430], reward: 25,
+      worker:  { hp: 14, dmg: 3, cd: 1.0, speed: 95 },
+      soldier: { hp: 40, dmg: 7, cd: 0.9, speed: 105 },
+      queen:   { dmg: 5, cd: 1.2 }
+    },
+    ZOOM: { min: 0.6, max: 2.2 },
 
     // Камеры хранения: вместимость по уровням (0 — не построена)
     CAP: [0, 25, 50, 100, 200, 500, 1000, 2000, 3000, 4000, 5000],
@@ -81,15 +97,21 @@ window.AWE = window.AWE || {};
     // Пока игра закрыта, распределённые рабочие продолжают добывать: предметов в секунду на одного рабочего
     AFK: { rate: 1 / 30, maxSec: 12 * 3600 },
 
+    // Задания: построить или улучшить комнаты (награда выдаётся грибами)
     QUESTS: [
-      { id: 'q1', stat: 'leaf',     target: 20,  reward: { nut: 10 } },
-      { id: 'q2', stat: 'nut',      target: 20,  reward: { leaf: 25 } },
-      { id: 'q3', stat: 'mushroom', target: 10,  reward: { nut: 20, leaf: 20 } },
-      { id: 'q4', stat: 'kills',    target: 1,   reward: { mushroom: 10 } },
-      { id: 'q5', stat: 'ants',     target: 6,   reward: { leaf: 40, nut: 30 } },
-      { id: 'q6', stat: 'leaf',     target: 100, reward: { nut: 60, mushroom: 15 } },
-      { id: 'q7', stat: 'kills',    target: 5,   reward: { mushroom: 40 } },
-      { id: 'q8', stat: 'ants',     target: 15,  reward: { leaf: 150, nut: 100, mushroom: 30 } }
+      { id: 'r1',  room: 'mushroom', level: 1, reward: { mushroom: 5 } },
+      { id: 'r2',  room: 'leaf',     level: 1, reward: { mushroom: 10 } },
+      { id: 'r3',  room: 'nut',      level: 1, reward: { mushroom: 15 } },
+      { id: 'r4',  room: 'nursery',  level: 1, reward: { mushroom: 20 } },
+      { id: 'r5',  room: 'queen',    level: 2, reward: { mushroom: 25 } },
+      { id: 'r6',  room: 'mushroom', level: 3, reward: { mushroom: 50 } },
+      { id: 'r7',  room: 'leaf',     level: 3, reward: { mushroom: 50 } },
+      { id: 'r8',  room: 'queen',    level: 3, reward: { mushroom: 100 } },
+      { id: 'r9',  room: 'nursery',  level: 3, reward: { mushroom: 100 } },
+      { id: 'r10', room: 'nut',      level: 4, reward: { mushroom: 150 } },
+      { id: 'r11', room: 'queen',    level: 4, reward: { mushroom: 200 } },
+      { id: 'r12', room: 'mushroom', level: 5, reward: { mushroom: 300 } },
+      { id: 'r13', room: 'queen',    level: 5, reward: { mushroom: 500 } }
     ]
   };
 
@@ -120,7 +142,7 @@ window.AWE = window.AWE || {};
   A.maxLv = function (room) { return room === 'queen' ? 5 : A.C.MAX_LEVEL; };
   A.workerCap = function (lv) { return A.C.QUEEN.workers[(lv || A.state.rooms.queen) - 1]; };
   A.soldierLevel = function (lv) { return A.C.QUEEN.soldierLv[(lv || A.state.rooms.queen) - 1]; };   // 0 — солдаты закрыты
-  A.soldierCap = function (lv) { return A.soldierLevel(lv) ? Math.floor(A.workerCap(lv) / 2) : 0; };
+  A.soldierCap = function (lv) { return A.soldierLevel(lv) ? A.C.SOLDIER.cap : 0; };   // всегда 50, улучшения комнат не меняют
   A.nurseryLarvae = function (lv) { lv = lv === undefined ? A.state.rooms.nursery : lv; return lv ? A.C.NURSERY.larvae[lv - 1] : 0; };
   A.nurserySpeed = function (lv) { lv = lv === undefined ? A.state.rooms.nursery : lv; return 1 + (lv ? A.C.NURSERY.speed[lv - 1] / 100 : 0); };
 

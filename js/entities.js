@@ -156,9 +156,16 @@
     A.Save.mark();
   }
 
+  // Угрозы: охотящиеся существа (червь безобиден) и красные муравьи
+  function threats() {
+    const out = [];
+    for (const s of E.spiders) if (C.CREATURES[s.type].hunter) out.push(s);
+    return out.concat(A.Red.list());
+  }
+
   function nearestSpider(a, r) {
     let best = null, bd = r;
-    for (const s of E.spiders) {
+    for (const s of threats()) {
       const d = dist(a, s);
       if (d < bd) { bd = d; best = s; }
     }
@@ -170,10 +177,11 @@
     let best = null, bd = 1e9;
     for (const n of W.nodes) {
       if (n.type !== a.job) continue;
+      if (n.cap && A.Red.alive()) continue;                 // источник захвачен красными муравьями
       if (!A.storeFree(n.type)) continue;
       if (Math.hypot(n.x - N.x, n.y - N.y) > 1300) continue;
       let danger = false;
-      for (const s of E.spiders) if (Math.hypot(n.x - s.x, n.y - s.y) < 260) { danger = true; break; }
+      for (const s of threats()) if (Math.hypot(n.x - s.x, n.y - s.y) < 260) { danger = true; break; }
       if (danger) continue;
       const d = Math.hypot(n.x - a.x, n.y - a.y);
       if (d < bd) { bd = d; best = n; }
@@ -263,12 +271,13 @@
     a.cd -= dt;
 
     // цель: ближайший паук поблизости (от гнезда или от игрока, если идёт сбор)
+    const called = rally && a.idx < C.SOLDIER.rally;       // созвать можно не больше 10 солдат, остальные охраняют гнездо
     let tgt = null, bd = C.SOLDIER.sight;
-    for (const s of E.spiders) {
+    for (const s of E.spiders.concat(A.Red.list())) {
       const d = dist(a, s);
       if (d >= bd) continue;
-      const anchor = rally ? dist(P, s) : Math.hypot(s.x - N.x, s.y - N.y);
-      if (anchor > (rally ? 330 : 320)) continue;
+      const anchor = called ? dist(P, s) : Math.hypot(s.x - N.x, s.y - N.y);
+      if (anchor > (called ? 330 : 320)) continue;
       bd = d; tgt = s;
     }
 
@@ -276,7 +285,7 @@
       const d = steer(a, tgt.x, tgt.y, spd * 1.1, dt, 6);
       if (d < 26 && a.cd <= 0) {
         a.cd = C.SOLDIER.cd;
-        hitSpider(tgt, A.soldierDmg(A.soldierLevel() || 1), 'soldier');
+        hitEnemy(tgt, A.soldierDmg(A.soldierLevel() || 1));
         A.Audio.hit();
       }
       return;
@@ -285,7 +294,7 @@
     // без боя понемногу лечатся, у гнезда быстрее
     if (a.hp < a.maxhp) a.hp = Math.min(a.maxhp, a.hp + (Math.hypot(a.x - N.x, a.y - N.y) < C.SAFE_R ? 5 : 1.2) * dt);
 
-    if (rally) {
+    if (called) {
       const ang = a.idx * 2.4 + 0.5, r = 38 + (a.idx % 6) * 9;
       const tx = P.x + Math.cos(ang) * r, ty = P.y + Math.sin(ang) * r;
       if (Math.hypot(tx - a.x, ty - a.y) > 14) steer(a, tx, ty, spd * (Math.hypot(tx - a.x, ty - a.y) > 90 ? 1.15 : 0.8), dt, 6);
@@ -299,109 +308,151 @@
     if (a.hp <= 0) killAnt(a);
   }
 
-  // ---------------- Существа (паук) ----------------
-  // На карте одновременно не больше одного существа. Новое появляется не чаще раза в 5 минут.
-  function placeSpider(s) {
+  // ---------------- Существа ----------------
+  // На карте одно существо. Новое появляется через 12 часов после того, как предыдущее убито.
+  // Охотник замечает жертву: над ним «!», через 3 секунды он бросается в погоню; потерял жертву из виду — успокаивается.
+  function pickType() {
+    let r = Math.random();
+    const keys = Object.keys(C.CREATURES);
+    for (const k of keys) { if (r < C.CREATURES[k].w) return k; r -= C.CREATURES[k].w; }
+    return keys[0];
+  }
+
+  function placeCreature(s) {
     for (let i = 0; i < 80; i++) {
       const ang = Math.random() * 6.28, r = 700 + Math.random() * 600;
       const x = N.x + Math.cos(ang) * r, y = N.y + Math.sin(ang) * r;
-      if (W.blocked(x, y, 50)) continue;
+      if (W.blocked(x, y, 60) || Math.hypot(x - W.redNest.x, y - W.redNest.y) < 500) continue;
       s.x = x; s.y = y; s.hx = x; s.hy = y;
       return;
     }
     s.x = s.hx = N.x + 700; s.y = s.hy = N.y;
   }
 
-  E.makeSpider = function () {
+  E.makeCreature = function (type) {
+    type = type || pickType();
+    const d = C.CREATURES[type];
     const s = {
-      x: 0, y: 0, hx: 0, hy: 0, ang: Math.random() * 6.28, anim: Math.random() * 6,
-      hp: C.SPIDER.hp, maxhp: C.SPIDER.hp, state: 'wander', target: null,
-      cd: 0, flash: 0, wx: 0, wy: 0, wt: 0, sgn: Math.random() < 0.5 ? -1 : 1
+      type: type, x: 0, y: 0, hx: 0, hy: 0, ang: Math.random() * 6.28, anim: Math.random() * 6,
+      hp: d.hp, maxhp: d.hp, state: 'wander', target: null, alert: 0, cool: 0,
+      flash: 0, wx: 0, wy: 0, wt: 0, sgn: Math.random() < 0.5 ? -1 : 1
     };
-    placeSpider(s);
+    placeCreature(s);
     s.wx = s.x; s.wy = s.y;
     return s;
   };
+  E.makeSpider = E.makeCreature;
 
   E.initSpiders = function () {
     E.spiders.length = 0;
-    const sv = A.state.spider;               // паук из сохранения
-    if (sv && sv.hp > 0) {
-      const s = E.makeSpider();
+    const sv = A.state.creature;                    // существо из сохранения
+    if (sv && sv.hp > 0 && C.CREATURES[sv.type]) {
+      const s = E.makeCreature(sv.type);
       s.x = s.hx = s.wx = sv.x; s.y = s.hy = s.wy = sv.y; s.hp = sv.hp;
       E.spiders.push(s);
     }
   };
 
-  function hitSpider(s, dmg, by) {
-    if (s.hp <= 0) return;
-    s.hp -= dmg; s.flash = 0.15;
-    if (s.hp <= 0) {
-      const i = E.spiders.indexOf(s);
-      if (i >= 0) E.spiders.splice(i, 1);
-      A.state.stats.kills++;
-      const got = A.addRes('mushroom', C.SPIDER.reward);
-      if (got) A.fx(s.x, s.y - 10, '+' + got + ' ' + A.ICON.mushroom, '#fff3b0');
-      A.Audio.win();
-      A.UI.toast(got ? A.t('toast_spider', got) : A.t('toast_spider0'));
+  function killCreature(s) {
+    const d = C.CREATURES[s.type];
+    const i = E.spiders.indexOf(s);
+    if (i >= 0) E.spiders.splice(i, 1);
+    A.state.stats.kills++;
+    A.state.creature = null;
+    A.state.creatureEnd = Date.now() + C.CREATURE.interval * 1000;    // 12 часов начинают идти только сейчас
+    const got = A.addRes('mushroom', d.reward);
+    if (got) A.fx(s.x, s.y - 10, '+' + got + ' ' + A.ICON.mushroom, '#fff3b0');
+    A.Audio.win();
+    A.UI.toast(got ? A.t('toast_creature_dead', got) : A.t('toast_creature_dead0'));
+    A.Save.mark();
+  }
+
+  // Удар по врагу: существо или красный муравей
+  function hitEnemy(e, dmg) {
+    if (e.red) { A.Red.hit(e, dmg); return; }
+    if (e.hp <= 0) return;
+    e.hp -= dmg; e.flash = 0.15;
+    if (e.hp <= 0) killCreature(e);
+  }
+
+  function spawnCreature() {
+    if (E.spiders.length === 0 && Date.now() >= A.state.creatureEnd) {
+      const s = E.makeCreature();
+      E.spiders.push(s);
+      A.state.creatureEnd = 0;
+      A.UI.toast(A.t('toast_creature_spawn', A.t('b_' + s.type + '_name')));
       A.Save.mark();
     }
   }
 
-  function spawnCreature(dt) {
-    const s = A.state;
-    s.spiderT = Math.max(0, s.spiderT - dt);
-    if (E.spiders.length === 0 && s.spiderT <= 0) {
-      E.spiders.push(E.makeSpider());
-      s.spiderT = C.SPIDER.interval;
-      A.UI.toast(A.t('toast_spider_spawn'));
-      A.Audio.hurt();
-      A.Save.mark();
-    }
-  }
-
-  function updateSpider(s, dt) {
+  // Ближайшая жертва в радиусе: игрок (если он снаружи и вне зоны гнезда) или муравей на поверхности
+  function findPrey(s, radius) {
     const P = E.player;
-    s.flash = Math.max(0, s.flash - dt);
-    s.cd -= dt;
-
-    // выбираем жертву
-    let tgt = null, bd = C.SPIDER.aggro;
-    if (dist(P, N) > C.SAFE_R - 10) {
+    let tgt = null, bd = radius;
+    if (!A.inside && dist(P, N) > C.SAFE_R - 10) {
       const d = dist(s, P);
       if (d < bd) { bd = d; tgt = P; }
     }
     for (const a of E.ants) {
       if (a.loc === 'in' || Math.hypot(a.x - N.x, a.y - N.y) < C.SAFE_R - 10) continue;
       const d = dist(s, a);
-      if (d < bd * 0.8 && d < bd) { bd = d; tgt = a; }
+      if (d < bd) { bd = d; tgt = a; }
     }
-    const fromHome = Math.hypot(s.x - s.hx, s.y - s.hy);
-    if (fromHome > C.SPIDER.leash) { tgt = null; s.state = 'return'; }
-    s.target = tgt;
+    return tgt;
+  }
 
-    if (tgt) {
-      s.state = 'chase';
-      const d = steer(s, tgt.x, tgt.y, C.PLAYER.speed * A.speedMul() * C.SPIDER.fast, dt, 14);
-      if (d < 30 && s.cd <= 0) {
-        s.cd = C.SPIDER.cd;
-        if (tgt === P) hurtPlayer(C.SPIDER.dmg); else damageAnt(tgt, C.SPIDER.dmg);
-      }
-    } else if (s.state === 'return') {
-      steer(s, s.hx, s.hy, 80, dt, 14);
-      if (Math.hypot(s.x - s.hx, s.y - s.hy) < 150) { s.state = 'wander'; s.wt = 0; }
-    } else {
+  function preyValid(t) { return t === E.player ? !A.inside && dist(t, N) > C.SAFE_R - 10 : (E.ants.indexOf(t) >= 0 && t.loc !== 'in' && Math.hypot(t.x - N.x, t.y - N.y) >= C.SAFE_R - 10); }
+
+  function updateCreature(s, dt) {
+    const d = C.CREATURES[s.type], P = E.player;
+    s.flash = Math.max(0, s.flash - dt);
+    const fromHome = Math.hypot(s.x - s.hx, s.y - s.hy);
+
+    if (!d.hunter) {                                          // червь безобиден: просто бродит
       s.state = 'wander';
+    } else if (s.state === 'cool') {                          // после убийства 1,5 с не нападает
+      s.cool -= dt;
+      if (s.cool <= 0) s.state = 'wander';
+    } else if (s.state === 'wander' || s.state === 'return') {
+      const t = s.state === 'wander' ? findPrey(s, d.vision) : null;
+      if (t) { s.state = 'alert'; s.alert = C.CREATURE.alert; s.target = t; A.Audio.spawn(); }
+    } else if (s.state === 'alert') {                         // заметил: «!», стоит и смотрит 3 секунды
+      const t = s.target;
+      if (!t || !preyValid(t) || dist(s, t) > d.vision * 1.05) { s.state = 'wander'; s.target = null; }
+      else {
+        s.ang = angLerp(s.ang, Math.atan2(t.y - s.y, t.x - s.x), dt * 8);
+        s.alert -= dt;
+        if (s.alert <= 0) s.state = 'chase';
+      }
+    } else if (s.state === 'chase') {                         // погоня; поле зрения шире, вышел из него — отстаёт
+      let t = s.target;
+      if (!t || !preyValid(t) || dist(s, t) > d.chase) t = findPrey(s, d.chase);
+      if (fromHome > C.CREATURE.leash) t = null;
+      s.target = t;
+      if (!t) { s.state = fromHome > C.CREATURE.leash ? 'return' : 'wander'; }
+      else {
+        const dd = steer(s, t.x, t.y, C.PLAYER.speed * A.speedMul() * C.CREATURE.fast, dt, 12);
+        if (dd < d.reach) {
+          if (t === P) hurtPlayer(9999); else damageAnt(t, 9999);     // убивает с одного удара
+          s.state = 'cool'; s.cool = C.CREATURE.cool; s.target = null;
+        }
+      }
+    }
+
+    if (s.state === 'return') {
+      steer(s, s.hx, s.hy, 80, dt, 12);
+      if (Math.hypot(s.x - s.hx, s.y - s.hy) < 150) { s.state = 'wander'; s.wt = 0; }
+    } else if (s.state === 'wander') {
       s.wt -= dt;
       if (s.wt <= 0) {
         const ang = Math.random() * 6.28, r = 40 + Math.random() * 280;
         s.wx = s.hx + Math.cos(ang) * r; s.wy = s.hy + Math.sin(ang) * r;
         s.wt = 3 + Math.random() * 3;
       }
-      if (Math.hypot(s.wx - s.x, s.wy - s.y) > 8) steer(s, s.wx, s.wy, C.SPIDER.speed, dt, 14);
+      if (Math.hypot(s.wx - s.x, s.wy - s.y) > 8) steer(s, s.wx, s.wy, d.wander, dt, 12);
     }
 
-    // в зону вокруг гнезда паук не заходит
+    // в зону вокруг гнезда существа не заходят
     const dn = Math.hypot(s.x - N.x, s.y - N.y);
     if (dn < C.SAFE_R) {
       const k = C.SAFE_R / (dn || 1);
@@ -425,8 +476,9 @@
       if (a.loc === 'in') A.Inside.updateAnt(a, dt);
       else if (a.kind === 'soldier') updateSoldier(a, dt); else updateWorker(a, dt);
     }
-    for (const sp of E.spiders.slice()) updateSpider(sp, dt);
-    spawnCreature(dt);
+    for (const sp of E.spiders.slice()) updateCreature(sp, dt);
+    spawnCreature();
+    A.Red.update(dt);
 
     A.updateLarvae(dt);
 
@@ -441,10 +493,12 @@
     // подсказка про паука
     if (!s.flags.h3) {
       for (const sp of E.spiders) {
-        if (sp.state === 'chase' && sp.target === E.player) {
+        if ((sp.state === 'chase' || sp.state === 'alert') && sp.target === E.player) {
           s.flags.h3 = true; A.UI.hint(A.t('hint3'), 7000); break;
         }
       }
     }
   };
+  // помощники для других модулей (красные муравьи)
+  E.h = { steer: steer, dist: dist, angLerp: angLerp, damageAnt: damageAnt, hurtPlayer: hurtPlayer, idleWander: idleWander, killAnt: killAnt };
 })(window.AWE);

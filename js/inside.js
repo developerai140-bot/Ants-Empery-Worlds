@@ -201,7 +201,7 @@
 
   In.exit = function () {
     const P = E.player;
-    A.inside = false;
+    A.inside = false; A.queenNear = false;
     P.x = N.x + 70; P.y = N.y; P.ang = 0;
     In.cd = 1.2;
     A.fade = 0.4;
@@ -252,6 +252,16 @@
           else if (p.tcd <= 0) { p.tcd = 2; A.UI.toast(A.t('toast_nursery_full')); }
         }
       }
+    }
+
+    // королева: рядом появляется кнопка комнат, а принесённая еда превращается в личинку рабочего
+    const qn = In.queen;
+    const nq = qn && Math.hypot(qn.x - p.x, qn.y - p.y) < 105;
+    A.queenNear = !!nq;
+    p.fcd = Math.max(0, (p.fcd || 0) - dt);
+    if (nq && P.carry && P.carry !== 'larva' && p.fcd <= 0) {
+      if (A.feedQueen()) { A.fx(qn.x, qn.y - 22, '🍽️', '#fff', true); P.carry = null; P.carrySub = null; }
+      else p.fcd = 2;
     }
 
     // добычу нужно донести до камеры своего ресурса
@@ -398,20 +408,15 @@
       label(g, A.t('lbl_nursery', S.rooms.nursery, cnt, A.nurseryLarvae(), Math.round((A.nurserySpeed() - 1) * 100)) + (S.build.nursery ? ' ⚒' : ''), c.x, c.y - c.ry - 22);
     }
 
-    // королева и яйца
-    const qc = CH.queen, R = A.mulberry(909);
-    for (let i = 0; i < 9; i++) {
-      const a = R() * TAU, r = 0.35 + R() * 0.5, ex = qc.x + Math.cos(a) * qc.rx * r, ey = qc.y + Math.sin(a) * qc.ry * r * 0.9;
-      g.fillStyle = '#f2ecd8'; g.beginPath(); g.ellipse(ex, ey, 8, 5.5, a, 0, TAU); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(ex - 2, ey - 1.5, 3, 1.6, a, 0, TAU); g.fill();
-    }
+    // королева (по бокам больше нет бесполезных «личинок»: личинки — только настоящие)
+    const qc = CH.queen;
     if (In.queen) G.drawAnt(g, In.queen.x, In.queen.y, In.queen.ang, 1.0, 'queen', In.queen.anim, { still: !In.queen.moving });
     label(g, A.t('lbl_queen', S.rooms.queen) + (S.build.queen ? ' ⚒' : ''), qc.x, qc.y - qc.ry - 22);
 
     // личинки (на полу у королевы и в яслях)
     for (const l of S.larvae) {
       if (l.held) continue;
-      G.drawLarva(g, l.x, l.y, 1 - l.t / l.total, l.kind === 'soldier');
+      G.drawLarva(g, l.x, l.y, 1 - l.t / l.total, l.kind === 'soldier', time);
     }
 
     // муравьи внутри: новорождённые рабочие в комнате королевы, носильщики
