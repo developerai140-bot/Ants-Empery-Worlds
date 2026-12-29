@@ -11,7 +11,7 @@
 
   function defaults() {
     return {
-      v: 6,
+      v: 7,
       res: { leaf: 0, nut: 0, mushroom: 0 },
       rooms: { leaf: 0, mushroom: 0, nut: 0, queen: 1, nursery: 0 },
       build: { leaf: null, mushroom: null, nut: null, queen: null, nursery: null },   // идёт строительство: { to, end, total }
@@ -31,7 +31,7 @@
       player: null,      // положение и состояние игрока
       nodes: null,       // ресурсы на карте
       savedAt: 0,
-      settings: { lang: guessLang(), sound: true, music: true, fullscreen: true, zoom: 1 }
+      settings: { lang: guessLang(), sound: true, music: true, fullscreen: true, zoom: 1, zoomOn: true }
     };
   }
 
@@ -77,9 +77,15 @@
     return d;
   }
 
+  function migrate7(d) {
+    if (d.v < 7) { d.claimed = {}; d.v = 7; }          // задания теперь на каждый уровень каждой комнаты
+    return d;
+  }
+
   function clean(d) {
     migrate(d);
     migrate6(d);
+    migrate7(d);
     if (!Array.isArray(d.larvae)) d.larvae = [];
     if (!Array.isArray(d.ants)) d.ants = [];
     d.rooms.queen = Math.max(1, Math.min(5, d.rooms.queen | 0));
@@ -127,7 +133,7 @@
       const lc = P.carry === 'larva';
       s.player = { x: Math.round(ins ? N.x + 70 : P.x), y: Math.round(ins ? N.y : P.y), hp: Math.round(P.hp), carry: lc ? null : P.carry, carrySub: lc ? null : P.carrySub };
       s.nodes = A.World.nodes.map(function (n) {
-        return { type: n.type, sub: n.sub, x: Math.round(n.x), y: Math.round(n.y), amount: n.amount, max: n.max, cap: n.cap ? 1 : 0 };
+        return { type: n.type, sub: n.sub, x: Math.round(n.x), y: Math.round(n.y), amount: n.amount, max: n.max, cap: n.cap ? 1 : 0, mk: n.marked ? 1 : 0 };
       });
       const sp = A.Ent.spiders[0];
       s.creature = sp ? { type: sp.type, x: Math.round(sp.x), y: Math.round(sp.y), hp: sp.hp } : null;

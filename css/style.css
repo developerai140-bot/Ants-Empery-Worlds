@@ -403,3 +403,24 @@ ul.log li { margin-bottom: 4px; }
 
 #toasts { top: calc(46px + var(--sat)); }
 #app.short #toasts { top: calc(40px + var(--sat)); }
+
+/* ---------- Alpha 0.7: раскладка ---------- */
+#zoom { right: calc(var(--mw, 124px) + 18px + var(--sar)); top: calc(54px + var(--sat)); flex-direction: column; }
+#app.short #zoom { top: calc(46px + var(--sat)); }
+#side { position: absolute; right: calc(8px + var(--sar)); top: calc(var(--mh, 93px) + 18px + var(--sat)); display: flex; flex-direction: column; gap: 8px; }
+#app.short #side { top: calc(var(--mh, 93px) + 14px + var(--sat)); }
+#pill-red { position: absolute; right: calc(var(--mw, 124px) + 66px + var(--sar)); top: calc(14px + var(--sat)); pointer-events: auto; }
+#app.short #pill-red { top: calc(10px + var(--sat)); }
+.pill.red { border-color: rgba(255, 110, 90, .6); background: linear-gradient(180deg, rgba(90, 32, 24, .92), rgba(50, 18, 12, .92)); }
+#toasts { right: calc(var(--mw, 124px) + 190px); }
+#btn-mark { right: calc(100px + var(--sar)); bottom: calc(126px + var(--sab)); width: 52px; height: 52px; background: radial-gradient(circle at 35% 28%, #7a2a1c, #3e140c 75%); border: 2px solid #ff9a82; color: #ffd8cf; }
+#btn-take { right: calc(26px + var(--sar)); bottom: calc(126px + var(--sab)); width: 58px; height: 58px; background: radial-gradient(circle at 35% 28%, #3c6a2c, #1e3a14 75%); border: 3px solid #b9e88a; color: #e8ffd0; animation: pulse 1.3s ease-in-out infinite; }
+#btn-mark.off, #btn-take.off { display: none; }
+#btn-mark.set { background: radial-gradient(circle at 35% 28%, #e8402c, #8a1c10 75%); color: #fff; }
+#app.short #btn-mark { bottom: calc(110px + var(--sab)); right: calc(92px + var(--sar)); width: 46px; height: 46px; }
+#app.short #btn-take { bottom: calc(110px + var(--sab)); width: 52px; height: 52px; }
+#btn-rally { position: absolute; }
+.badge { position: absolute; right: -4px; top: -6px; min-width: 22px; padding: 0 5px; height: 20px; border-radius: 10px; background: #e8402c; color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; border: 2px solid #2a1d0d; }
+.badge:empty { display: none; }
+.cr-line { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.cr-line .big { font-size: 30px; }

@@ -61,6 +61,9 @@
   function inEllipse(x, y, c, k) { const ex = (x - c.x) / (c.rx * k), ey = (y - c.y) / (c.ry * k); return ex * ex + ey * ey < 1; }
 
   // Случайная точка в комнате королевы
+  // Личинка действительно внутри комнаты ясель (бонус скорости только там)
+  In.inNursery = function (l) { return built('nursery') && inEllipse(l.x, l.y, CH.nursery, 1.0); };
+
   In.queenPoint = function (k0, k1) {
     const c = CH.queen, a = Math.random() * TAU, r = Math.sqrt((k0 || 0.1) * (k0 || 0.1) + Math.random() * ((k1 || 0.6) * (k1 || 0.6) - (k0 || 0.1) * (k0 || 0.1)));
     return { x: c.x + Math.cos(a) * c.rx * r, y: c.y + Math.sin(a) * c.ry * r * 0.9 };
@@ -201,7 +204,7 @@
 
   In.exit = function () {
     const P = E.player;
-    A.inside = false; A.queenNear = false;
+    A.inside = false; A.queenNear = false; A.takeType = null;
     P.x = N.x + 70; P.y = N.y; P.ang = 0;
     In.cd = 1.2;
     A.fade = 0.4;
@@ -254,6 +257,14 @@
       }
     }
 
+    // склад: в камере ресурса можно взять еду и отнести королеве
+    A.takeType = null;
+    if (!P.carry) {
+      for (const k of ['leaf', 'mushroom', 'nut']) {
+        if (built(k) && S.res[k] > 0 && inEllipse(p.x, p.y, CH[k], 0.85)) { A.takeType = k; break; }
+      }
+    }
+
     // королева: рядом появляется кнопка комнат, а принесённая еда превращается в личинку рабочего
     const qn = In.queen;
     const nq = qn && Math.hypot(qn.x - p.x, qn.y - p.y) < 105;
@@ -264,8 +275,11 @@
       else p.fcd = 2;
     }
 
+    // взятое со склада нельзя тут же сдать обратно: сначала нужно выйти из камеры
+    if (p.hold && (!P.carry || !inEllipse(p.x, p.y, CH[p.hold], 0.8))) p.hold = null;
+
     // добычу нужно донести до камеры своего ресурса
-    if (P.carry && P.carry !== 'larva' && built(P.carry) && p.dcd <= 0) {
+    if (P.carry && P.carry !== 'larva' && built(P.carry) && p.dcd <= 0 && p.hold !== P.carry) {
       const c = CH[P.carry], ex = (p.x - c.x) / (c.rx * 0.8), ey = (p.y - c.y) / (c.ry * 0.8);
       if (ex * ex + ey * ey < 1) {
         if (A.deliver(P.carry, 'player', p.x, p.y, true)) { P.carry = null; P.carrySub = null; }
@@ -318,6 +332,25 @@
       return g.createPattern(c, 'repeat');
     }
     soilPat = tile('#3a2616', 'rgba(20,10,4,.35)', 'rgba(110,80,50,.22)', 24);
+    // корешки и камешки в почве (рисуем поверх плитки почвы)
+    (function () {
+      const c = document.createElement('canvas'); c.width = c.height = 220;
+      const t = c.getContext('2d'), R = A.mulberry(55);
+      t.fillStyle = '#3a2616'; t.fillRect(0, 0, 220, 220);
+      for (let i = 0; i < 1300; i++) { t.fillStyle = R() < 0.5 ? 'rgba(18,9,3,.38)' : 'rgba(120,88,55,.24)'; t.fillRect(R() * 220, R() * 220, 1 + R() * 3, 1 + R() * 3); }
+      for (let i = 0; i < 9; i++) {
+        const x = R() * 220, y = R() * 220;
+        t.strokeStyle = 'rgba(176,140,96,.3)'; t.lineWidth = 1 + R() * 1.2; t.lineCap = 'round';
+        t.beginPath(); t.moveTo(x, y); t.bezierCurveTo(x + 30 + R() * 30, y - 20, x + 40, y + 40 + R() * 30, x + 90 * (R() - 0.3), y + 80); t.stroke();
+      }
+      for (let i = 0; i < 20; i++) {
+        const x = R() * 220, y = R() * 220, r = 2 + R() * 5;
+        t.fillStyle = 'rgba(70,56,44,.8)'; t.beginPath(); t.ellipse(x, y, r, r * 0.75, R() * 3, 0, 6.3); t.fill();
+        t.fillStyle = 'rgba(190,170,140,.3)'; t.beginPath(); t.ellipse(x - r * 0.3, y - r * 0.3, r * 0.45, r * 0.3, 0, 0, 6.3); t.fill();
+        t.fillStyle = 'rgba(0,0,0,.25)'; t.beginPath(); t.ellipse(x + r * 0.3, y + r * 0.5, r, r * 0.35, 0, 0, 6.3); t.fill();
+      }
+      soilPat = g.createPattern(c, 'repeat');
+    })();
     floorPat = tile('#7d5a35', 'rgba(70,44,22,.3)', 'rgba(185,145,95,.22)', 14);
   }
 
@@ -394,7 +427,7 @@
         g.restore();
       }
       const b = S.build[k];
-      label(g, A.t('lbl_store', A.t('room_' + k), S.rooms[k], res, cap) + (b ? ' ⚒' : ''), c.x, c.y - c.ry - 22);
+      label(g, A.t('lbl_room', A.t('room_' + k), S.rooms[k]), c.x, c.y - c.ry - 22);
     });
 
     // ясли: подстилки для личинок
@@ -404,14 +437,13 @@
         g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(sl.x, sl.y + 3, 30, 15, 0, 0, TAU); g.fill();
         g.fillStyle = '#6a4b2a'; g.beginPath(); g.ellipse(sl.x, sl.y + 1, 25, 12, 0, 0, TAU); g.fill();
       });
-      const cnt = S.larvae.filter(function (l) { return l.loc === 'nursery'; }).length;
-      label(g, A.t('lbl_nursery', S.rooms.nursery, cnt, A.nurseryLarvae(), Math.round((A.nurserySpeed() - 1) * 100)) + (S.build.nursery ? ' ⚒' : ''), c.x, c.y - c.ry - 22);
+      label(g, A.t('lbl_room', A.t('room_nursery'), S.rooms.nursery), c.x, c.y - c.ry - 22);
     }
 
     // королева (по бокам больше нет бесполезных «личинок»: личинки — только настоящие)
     const qc = CH.queen;
     if (In.queen) G.drawAnt(g, In.queen.x, In.queen.y, In.queen.ang, 1.0, 'queen', In.queen.anim, { still: !In.queen.moving });
-    label(g, A.t('lbl_queen', S.rooms.queen) + (S.build.queen ? ' ⚒' : ''), qc.x, qc.y - qc.ry - 22);
+    label(g, A.t('lbl_room', A.t('room_queen'), S.rooms.queen), qc.x, qc.y - qc.ry - 22);
 
     // личинки (на полу у королевы и в яслях)
     for (const l of S.larvae) {

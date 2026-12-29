@@ -69,6 +69,8 @@
     A.UI.setGatherReady(!!E.player.near);
     A.UI.setDropVisible(!!E.player.carry);
     A.UI.setQueenVisible(!!(A.inside && A.queenNear));
+    A.UI.setMarkVisible(E.player.touch);
+    A.UI.setTakeVisible(!!(A.inside && A.takeType));
     A.Weather.update(dt);
 
     uiTimer -= dt;
@@ -133,17 +135,7 @@
     window.addEventListener('pagehide', function () { A.Save.save(); });
 
     // заставка
-    if (A.Save.has()) $('btn-new').classList.remove('hidden');
     $('btn-play').addEventListener('click', play);
-    $('btn-new').addEventListener('click', function () {
-      if (!A.UI.newArmed) {
-        A.UI.newArmed = true;
-        A.UI.applyLang();
-        return;
-      }
-      A.Save.reset();
-      location.reload();
-    });
 
     requestAnimationFrame(frame);
   }

@@ -1,15 +1,18 @@
 (function (A) {
   'use strict';
 
-  // Погода: ясно, облачно, дождь, гроза, туман. Плавно сменяют друг друга; только на поверхности.
+  // Погода: ясно, облачно, дождь, гроза. Туман — отдельный слой: бывает сам по себе и вместе с дождём.
+  // Только на поверхности.
   const TAU = Math.PI * 2;
   const Wt = A.Weather = {
-    cur: 'clear', prev: 'clear', kc: 1, kp: 0, timer: 70, wind: 0.1, flash: 0, bolt: 6,
+    cur: 'clear', prev: 'clear', kc: 1, kp: 0, timer: 70, wind: 0.1,
+    fogT: 0, fogK: 0,                                   // туман: цель и текущая плотность
+    flash: 0, flashAge: 0, flashDur: 0,                 // вспышка молнии: сколько ещё держится
     drops: [], ripples: [], last: 0
   };
   const WIND = { clear: 0.1, cloudy: 0.35, rain: 0.6, storm: 1.5, fog: 0.05 };
-  const NEXT = {                                   // с какой вероятностью после какой погоды что наступает
-    clear:  { cloudy: 0.5, fog: 0.2, rain: 0.3 },
+  const NEXT = {
+    clear:  { cloudy: 0.45, fog: 0.25, rain: 0.3 },
     cloudy: { clear: 0.4, rain: 0.4, fog: 0.1, storm: 0.1 },
     rain:   { cloudy: 0.4, clear: 0.25, storm: 0.25, fog: 0.1 },
     storm:  { rain: 0.6, cloudy: 0.3, clear: 0.1 },
@@ -23,18 +26,33 @@
     return 'clear';
   }
 
+  Wt.fogLevel = function () { return Wt.fogK; };
+
   Wt.set = function (type, silent) {
     if (type === Wt.cur) return;
-    Wt.prev = Wt.cur; Wt.kp = 1 - Wt.kc * 0 ; Wt.cur = type; Wt.kc = 0;
-    if (!silent && !A.inside) A.UI.toast(A.t('weather_' + type));
+    Wt.prev = Wt.cur; Wt.kp = 1; Wt.cur = type; Wt.kc = 0;
+    // во время дождя может появиться и туман
+    Wt.fogT = type === 'fog' ? 1 : ((type === 'rain' || type === 'storm') && Math.random() < 0.4 ? 1 : 0);
+    if (!silent && !A.inside) {
+      A.UI.toast(A.t('weather_' + type));
+      if (type !== 'fog' && Wt.fogT) A.UI.toast(A.t('weather_fog'));
+    }
   };
 
   Wt.icon = function () {
-    if (Wt.cur === 'rain') return '🌧️';
+    if (Wt.cur === 'rain') return Wt.fogT ? '🌧️' : '🌧️';
     if (Wt.cur === 'storm') return '⛈️';
-    if (Wt.cur === 'fog') return '🌫️';
+    if (Wt.fogK > 0.5) return '🌫️';
     if (Wt.cur === 'cloudy') return '⛅';
     return A.night > 0.5 ? '🌙' : '☀️';
+  };
+
+  // Молния: вспышка держится случайное время от 30 мс до 5 с, гром приходит с задержкой
+  Wt.strike = function () {
+    Wt.flashDur = 0.03 + Math.random() * 4.97;
+    Wt.flashAge = 0; Wt.flash = 1;
+    const dist = Math.random();
+    setTimeout(function () { A.Audio.thunder(dist); }, 150 + dist * 1500);
   };
 
   Wt.update = function (dt) {
@@ -42,13 +60,15 @@
     if (Wt.timer <= 0) { Wt.set(pick(Wt.cur)); Wt.timer = 110 + Math.random() * 170; }
     Wt.kc = Math.min(1, Wt.kc + dt / 6);
     Wt.kp = Math.max(0, Wt.kp - dt / 6);
+    Wt.fogK += Math.max(-1, Math.min(1, Wt.fogT - Wt.fogK)) * Math.min(1, dt / 6);
     const tw = WIND[Wt.cur] * Wt.kc + WIND[Wt.prev] * (1 - Wt.kc);
     Wt.wind += (tw - Wt.wind) * Math.min(1, dt * 0.6);
-    if (Wt.cur === 'storm' || Wt.prev === 'storm') {                       // молнии
-      Wt.bolt -= dt;
-      if (Wt.bolt <= 0 && Wt.cur === 'storm') { Wt.flash = 0.9; Wt.bolt = 3 + Math.random() * 7; setTimeout(function () { A.Audio.thunder(); }, 250 + Math.random() * 500); }
+    // молнии бьют в случайные моменты, а не по расписанию (иногда сериями)
+    if (Wt.cur === 'storm' && Wt.kc > 0.3 && Wt.flash <= 0 && Math.random() < dt * 0.14) {
+      Wt.strike();
+      if (Math.random() < 0.25) setTimeout(Wt.strike, 120 + Math.random() * 500);
     }
-    Wt.flash = Math.max(0, Wt.flash - dt * 2.2);
+    if (Wt.flash > 0) { Wt.flashAge += dt; if (Wt.flashAge >= Wt.flashDur) Wt.flash = 0; }
   };
 
   function ensureDrops(n, w, h) {
@@ -82,7 +102,7 @@
         g.moveTo(q.x, q.y); g.lineTo(q.x - slant * 14 * d * q.l, q.y - 14 * d * q.l * 1.6);
       }
       g.stroke();
-      if (Math.random() < 0.6 * k) Wt.ripples.push({ x: Math.random() * w, y: Math.random() * h, r: 1, a: 0.5 });   // круги на земле
+      if (Math.random() < 0.6 * k) Wt.ripples.push({ x: Math.random() * w, y: Math.random() * h, r: 1, a: 0.5 });
       g.lineWidth = 1 * d;
       for (let i = Wt.ripples.length - 1; i >= 0; i--) {
         const r = Wt.ripples[i]; r.r += 26 * d * dt; r.a -= dt * 1.1;
@@ -108,8 +128,13 @@
     if (A.inside) return;
     const dt = Math.min(0.1, Math.max(0, t - Wt.last)); Wt.last = t;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    layer(g, cam, Wt.prev, Wt.kp, t, dt);
-    layer(g, cam, Wt.cur, Wt.kc, t, dt);
-    if (Wt.flash > 0.01) { g.fillStyle = 'rgba(235,240,255,' + (Wt.flash * 0.65) + ')'; g.fillRect(0, 0, cam.w * cam.dpr, cam.h * cam.dpr); }
+    if (Wt.prev !== 'fog') layer(g, cam, Wt.prev, Wt.kp, t, dt);
+    if (Wt.cur !== 'fog') layer(g, cam, Wt.cur, Wt.kc, t, dt);
+    layer(g, cam, 'fog', Wt.fogK, t, dt);
+    if (Wt.flash > 0) {                                                      // вспышка: гаснет к концу, чуть мерцает
+      const k = Wt.flashAge / Wt.flashDur, fade = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+      const a = 0.7 * fade * (0.82 + Math.random() * 0.18);
+      g.fillStyle = 'rgba(235,240,255,' + a + ')'; g.fillRect(0, 0, cam.w * cam.dpr, cam.h * cam.dpr);
+    }
   };
 })(window.AWE);

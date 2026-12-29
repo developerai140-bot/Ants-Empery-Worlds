@@ -52,7 +52,34 @@
     spawn:   function () { this.tone(440, 0.1, 'sine', 0.18); this.tone(660, 0.1, 'sine', 0.18, 1, 0.09); this.tone(880, 0.16, 'sine', 0.16, 1, 0.18); },
     up:      function () { this.tone(392, 0.1, 'triangle', 0.18); this.tone(523, 0.1, 'triangle', 0.18, 1, 0.09); this.tone(784, 0.2, 'triangle', 0.18, 1, 0.18); },
     win:     function () { this.tone(523, 0.12, 'triangle', 0.2); this.tone(659, 0.12, 'triangle', 0.2, 1, 0.1); this.tone(784, 0.12, 'triangle', 0.2, 1, 0.2); this.tone(1046, 0.25, 'triangle', 0.2, 1, 0.3); },
-    thunder: function () { this.tone(70, 0.9, 'sawtooth', 0.2, 0.4); this.tone(52, 1.3, 'square', 0.12, 0.5, 0.08); },
+    // Гром: резкий «треск» и долгие перекатывающиеся раскаты (фильтрованный коричневый шум)
+    thunder: function (dist) {
+      if (!this.on()) return;
+      dist = dist === undefined ? Math.random() : dist;
+      const c = this.ctx, t0 = c.currentTime, dur = 3.8 + Math.random() * 2.8, sr = c.sampleRate;
+      const crackLen = Math.floor(sr * 0.14), cb = c.createBuffer(1, crackLen, sr), cd = cb.getChannelData(0);
+      for (let i = 0; i < crackLen; i++) cd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / crackLen, 2.2);
+      const cs = c.createBufferSource(); cs.buffer = cb;
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1100 - dist * 700;
+      const cg = c.createGain(); cg.gain.value = 0.55 * (1 - dist * 0.6);
+      cs.connect(hp); hp.connect(cg); cg.connect(this.sfxGain); cs.start(t0);
+      const len = Math.floor(sr * dur), buf = c.createBuffer(1, len, sr), d = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.6; }   // коричневый шум
+      const src = c.createBufferSource(); src.buffer = buf;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(900 - dist * 520, t0); lp.frequency.exponentialRampToValueAtTime(70, t0 + dur);
+      const g = c.createGain(), k = 1 - dist * 0.45;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.95 * k, t0 + 0.06);
+      let t = t0 + 0.3;
+      while (t < t0 + dur - 0.7) {                         // раскаты накатывают волнами
+        g.gain.exponentialRampToValueAtTime((0.25 + Math.random() * 0.55) * k, t + 0.18);
+        g.gain.exponentialRampToValueAtTime(0.07, t + 0.5 + Math.random() * 0.6);
+        t += 0.55 + Math.random() * 0.8;
+      }
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(lp); lp.connect(g); g.connect(this.sfxGain); src.start(t0);
+    },
     die:     function () { this.tone(300, 0.5, 'sawtooth', 0.2, 0.25); },
 
     // Тихая фоновая музыка: пентатоника, редкие мягкие ноты и низкий пульс

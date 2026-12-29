@@ -43,7 +43,7 @@
   E.initPlayer = function () {
     E.player = {
       x: N.x + 80, y: N.y + 10, ang: 0, anim: 0, hp: C.PLAYER.hp, maxhp: C.PLAYER.hp,
-      carry: null, carrySub: null, gather: 0, gnode: null, near: null, flash: 0, regen: 0, sgn: 1, moving: false
+      carry: null, carrySub: null, gather: 0, gnode: null, near: null, touch: null, flash: 0, regen: 0, sgn: 1, moving: false
     };
   };
 
@@ -57,6 +57,7 @@
 
   function killPlayer() {
     const P = E.player, s = A.state;
+    E.addCorpse('worker', P.x, P.y, P.ang);
     const lost = Math.floor(s.res.mushroom * 0.1);
     s.res.mushroom -= lost;
     s.stats.deaths++;
@@ -84,14 +85,13 @@
     else if (P.hp < P.maxhp) P.hp = Math.min(P.maxhp, P.hp + 6 * dt);
 
     // ресурс, чей хитбокс касается игрока (сам игрок ничего не подбирает)
-    let best = null;
-    if (!P.carry) {
-      let bd = 1e9;
-      for (const n of W.nodes) {
-        const d = Math.hypot(n.x - P.x, n.y - P.y) - n.hr - C.PLAYER.radius;
-        if (d < 0 && d < bd) { bd = d; best = n; }
-      }
+    let touch = null, bd = 1e9;
+    for (const n of W.nodes) {
+      const d = Math.hypot(n.x - P.x, n.y - P.y) - n.hr - C.PLAYER.radius;
+      if (d < 0 && d < bd) { bd = d; touch = n; }
     }
+    P.touch = touch;                                         // источник, которого касаешься (его можно пометить флажком)
+    const best = P.carry ? null : touch;
     P.near = best;
 
     // сбор: нужно зажать кнопку и держать, пока заполнится полоска. Каждый раз берётся 1 единица
@@ -148,10 +148,18 @@
     a.node = null;
   }
 
+  // Труп остаётся на земле примерно на 5 секунд
+  E.corpses = [];
+  E.addCorpse = function (kind, x, y, ang) {
+    if (E.corpses.length > 40) E.corpses.shift();
+    E.corpses.push({ kind: kind, x: x, y: y, ang: ang || Math.random() * 6.28, t: 5, skew: (Math.random() - 0.5) * 0.9 });
+  };
+
   function killAnt(a) {
     releaseNode(a);
     const i = E.ants.indexOf(a);
     if (i >= 0) E.ants.splice(i, 1);
+    E.addCorpse(a.kind, a.x, a.y, a.ang);
     A.fx(a.x, a.y - 8, '💀', '#fff');
     A.Save.mark();
   }
@@ -176,7 +184,7 @@
   function findNode(a) {
     let best = null, bd = 1e9;
     for (const n of W.nodes) {
-      if (n.type !== a.job) continue;
+      if (n.type !== a.job || !n.marked) continue;                 // рабочие ходят только к источникам, которые пометил игрок
       if (n.cap && A.Red.alive()) continue;                 // источник захвачен красными муравьями
       if (!A.storeFree(n.type)) continue;
       if (Math.hypot(n.x - N.x, n.y - N.y) > 1300) continue;
@@ -271,7 +279,8 @@
     a.cd -= dt;
 
     // цель: ближайший паук поблизости (от гнезда или от игрока, если идёт сбор)
-    const called = rally && a.idx < C.SOLDIER.rally;       // созвать можно не больше 10 солдат, остальные охраняют гнездо
+    const gi = A.rallyGroup.indexOf(a);
+    const called = rally && gi >= 0;                      // созвано до 10 солдат, остальные охраняют гнездо
     let tgt = null, bd = C.SOLDIER.sight;
     for (const s of E.spiders.concat(A.Red.list())) {
       const d = dist(a, s);
@@ -282,10 +291,10 @@
     }
 
     if (tgt) {
-      const d = steer(a, tgt.x, tgt.y, spd * 1.1, dt, 6);
+      const d = steer(a, tgt.x, tgt.y, spd, dt, 6);
       if (d < 26 && a.cd <= 0) {
         a.cd = C.SOLDIER.cd;
-        hitEnemy(tgt, A.soldierDmg(A.soldierLevel() || 1));
+        hitEnemy(tgt, A.soldierDmg(A.soldierLevel() || 1), a);
         A.Audio.hit();
       }
       return;
@@ -295,9 +304,9 @@
     if (a.hp < a.maxhp) a.hp = Math.min(a.maxhp, a.hp + (Math.hypot(a.x - N.x, a.y - N.y) < C.SAFE_R ? 5 : 1.2) * dt);
 
     if (called) {
-      const ang = a.idx * 2.4 + 0.5, r = 38 + (a.idx % 6) * 9;
+      const ang = gi * 2.4 + 0.5, r = 38 + (gi % 6) * 9;
       const tx = P.x + Math.cos(ang) * r, ty = P.y + Math.sin(ang) * r;
-      if (Math.hypot(tx - a.x, ty - a.y) > 14) steer(a, tx, ty, spd * (Math.hypot(tx - a.x, ty - a.y) > 90 ? 1.15 : 0.8), dt, 6);
+      if (Math.hypot(tx - a.x, ty - a.y) > 14) steer(a, tx, ty, spd * (Math.hypot(tx - a.x, ty - a.y) > 90 ? 1 : 0.8), dt, 6);
     } else {
       idleWander(a, dt, spd, 90, 150);
     }
@@ -368,8 +377,8 @@
   }
 
   // Удар по врагу: существо или красный муравей
-  function hitEnemy(e, dmg) {
-    if (e.red) { A.Red.hit(e, dmg); return; }
+  function hitEnemy(e, dmg, by) {
+    if (e.red) { A.Red.soldierStrike(by, e); return; }       // против красных муравьёв — шансы, а не здоровье и урон
     if (e.hp <= 0) return;
     e.hp -= dmg; e.flash = 0.15;
     if (e.hp <= 0) killCreature(e);
@@ -482,6 +491,8 @@
 
     A.updateLarvae(dt);
 
+    for (let i = E.corpses.length - 1; i >= 0; i--) { E.corpses[i].t -= dt; if (E.corpses[i].t <= 0) E.corpses.splice(i, 1); }
+    if (A.state.rally && !A.rallyInit) { A.rallyInit = true; A.refillRally(); }
     for (let i = E.fx.length - 1; i >= 0; i--) {
       const f = E.fx[i];
       f.t += dt;

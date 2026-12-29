@@ -64,14 +64,14 @@
     colony: function () {
       return A.ROOMS.map(function (t) {
         return '<div class="card">' +
-          '<div class="card-h"><b>' + A.t('room_' + t) + '</b><span class="lv" id="lv-' + t + '"></span></div>' +
-          '<p id="eff-' + t + '"></p><div class="bar" id="bbw-' + t + '"><i id="bb-' + t + '"></i></div>' +
-          '<div class="row"><span class="costs" id="cost-' + t + '"></span>' +
-          '<button class="btn" id="btn-' + t + '" data-act="build" data-arg="' + t + '"></button></div></div>';
+          '<div class="card-h"><b>' + A.t('room_' + t) + '</b><span class="lv" id="rm-lv-' + t + '"></span></div>' +
+          '<p id="rm-eff-' + t + '"></p><div class="bar" id="rm-bbw-' + t + '"><i id="rm-bb-' + t + '"></i></div>' +
+          '<div class="row"><span class="costs" id="rm-cost-' + t + '"></span>' +
+          '<button class="btn" id="rm-btn-' + t + '" data-act="build" data-arg="' + t + '"></button></div></div>';
       }).join('');
     },
     army: function () {
-      let h = '<p class="cap">' + A.t('army_info') + '</p>';
+      let h = '<div class="card" id="cr-card"></div><p class="cap">' + A.t('army_info') + '</p>';
       ['soldier'].forEach(function (k) {              // рабочих здесь больше нет: их создаёт королева, когда ей приносят еду
         h += '<div class="card"><div class="prev"><canvas class="ant-prev" data-kind="' + k + '" width="240" height="144"></canvas>' +
           '<div><div class="card-h"><b>' + A.t(k + 's') + '</b><span class="lv" id="n-' + k + '"></span></div><p>' + A.t(k + 's_d') + '</p></div></div>' +
@@ -80,7 +80,7 @@
           '<button class="btn" id="abtn-' + k + '" data-act="order" data-arg="' + k + '">' + A.t('make_' + k) + '</button></div>' +
           '</div>';
       });
-      return h;
+      return h + '<button class="btn wide" data-act="openbest">📖 ' + A.t('bestiary') + '</button>';
     },
     alloc: function () {
       let h = '<div class="card"><div class="card-h"><b>' + A.t('al_title') + '</b><span class="lv" id="al-free"></span></div><p>' + A.t('al_info') + '</p>';
@@ -138,7 +138,12 @@
       return h + '</div>';
     },
     quests: function () {
-      return C.QUESTS.map(function (q) {
+      const room = UI.qRoom || 'mushroom';
+      const ready = function (r) { return C.QUESTS.some(function (q) { return q.room === r && !A.state.claimed[q.id] && A.questProgress(q) >= q.level; }); };
+      let h = '<div class="chips">' + ['mushroom', 'leaf', 'nut', 'nursery', 'queen'].map(function (r) {
+        return '<button class="chip-btn' + (r === room ? ' active' : '') + '" data-act="qroom" data-arg="' + r + '">' + A.t('qr_' + r) + (ready(r) ? ' ●' : '') + '</button>';
+      }).join('') + '</div>';
+      return h + C.QUESTS.filter(function (q) { return q.room === room; }).map(function (q) {
         return '<div class="card" id="q-' + q.id + '">' +
           '<div class="card-h"><b>' + A.t('q_room', A.t('room_' + q.room), q.level) + '</b><span class="lv" id="qp-' + q.id + '"></span></div>' +
           '<div class="bar"><i id="qb-' + q.id + '"></i></div>' +
@@ -155,12 +160,10 @@
         '<div class="card"><div class="row"><b>' + A.t('sound') + '</b><button class="btn tg" id="tg-sound" data-act="sound"></button></div></div>' +
         '<div class="card"><div class="row"><b>' + A.t('music') + '</b><button class="btn tg" id="tg-music" data-act="music"></button></div></div>' +
         '<div class="card"><div class="row"><b>' + A.t('fullscreen') + '</b><button class="btn tg" id="tg-full" data-act="fullscreen"></button></div></div>' +
+        '<div class="card"><div class="row"><b>' + A.t('zoom_set') + '</b><button class="btn tg" id="tg-zoom" data-act="zoomtoggle"></button></div></div>' +
         '<div class="card"><div class="card-h"><b>' + A.t('save_title') + '</b></div>' +
         '<p>' + A.t('save_info') + ' <span id="save-last"></span></p>' +
-        '<div class="seg"><button class="btn" data-act="savenow">' + A.t('save_now') + '</button>' +
-        '<button class="btn" data-act="export">' + A.t('save_code') + '</button></div>' +
-        '<textarea class="code" id="save-code" rows="3" spellcheck="false" placeholder="' + A.t('save_ph') + '"></textarea>' +
-        '<button class="btn wide" style="margin-top:8px" data-act="import">' + A.t('save_load') + '</button></div>' +
+        '<button class="btn wide" data-act="savenow">' + A.t('save_now') + '</button></div>' +
         '<div class="card"><button class="btn danger wide" id="btn-reset" data-act="reset">' + A.t('reset') + '</button></div>' +
         '<p class="cap">' + A.t('version', A.VERSION) + '</p>';
     }
@@ -176,7 +179,7 @@
       const s = A.state;
       A.ROOMS.forEach(function (t) {
         const lv = s.rooms[t], b = s.build[t], max = lv >= A.maxLv(t), store = A.STORES.indexOf(t) >= 0;
-        setTxt('lv-' + t, lv ? A.t('level', lv) : A.t('st_none'));
+        setTxt('rm-lv-' + t, lv ? A.t('level', lv) : A.t('st_none'));
         let html = '';
         if (lv) html += (store ? A.t('st_stored', s.res[t], A.storeCap(t)) : A.t('st_now', gives(t, lv))) + '<br>';
         let pct = 0;
@@ -187,16 +190,19 @@
         } else if (max) html += A.t('maxlvl');
         else if (lv) html += A.t('st_next', lv + 1, gives(t, lv + 1), A.fmtTime(A.buildTime(t, lv + 1)));
         else html += A.t('st_next0', gives(t, 1), A.fmtTime(A.buildTime(t, 1)));
-        setHTML('eff-' + t, html);
-        $('bbw-' + t).style.display = b ? '' : 'none';
-        $('bb-' + t).style.width = pct.toFixed(1) + '%';
+        setHTML('rm-eff-' + t, html);
+        $('rm-bbw-' + t).style.display = b ? '' : 'none';
+        $('rm-bb-' + t).style.width = pct.toFixed(1) + '%';
         const next = max ? null : A.buildCost(t, lv + 1);
-        setHTML('cost-' + t, b || max ? '' : costHTML(next));
-        setTxt('btn-' + t, b ? A.t('building') : max ? A.t('maxlvl') : A.t(lv ? 'upgrade' : 'build'));
-        setDisabled('btn-' + t, !!b || max || !A.canAfford(next || {}));
+        setHTML('rm-cost-' + t, b || max ? '' : costHTML(next));
+        setTxt('rm-btn-' + t, b ? A.t('building') : max ? A.t('maxlvl') : A.t(lv ? 'upgrade' : 'build'));
+        setDisabled('rm-btn-' + t, !!b || max || !A.canAfford(next || {}));
       });
     },
     army: function () {
+      const cr = A.Ent.spiders[0];                       // существо на карте или время до следующего
+      if (cr) setHTML('cr-card', '<div class="cr-line"><span class="big">' + ({ arachnid: '🕷️', centipede: '🐛', worm: '🪱' }[C.CREATURES[cr.type].group] || '🕷️') + '</span><div><b>' + A.t('cr_title') + '</b><br>' + A.t('cr_alive', A.t('b_' + cr.type + '_name')) + '</div></div>');
+      else setHTML('cr-card', '<div class="cr-line"><span class="big">⏳</span><div><b>' + A.t('cr_title') + '</b><br>' + A.t('cr_next', A.fmtClock(Math.max(0, (A.state.creatureEnd - Date.now()) / 1000))) + '</div></div>');
       ['soldier'].forEach(function (k) {
         const cap = A.soldierCap(), have = A.count(k), lar = A.larvaCount(k);
         const locked = !A.soldierLevel();
@@ -215,7 +221,8 @@
         if (inp && document.activeElement !== inp && inp.value !== String(al[t])) inp.value = al[t];
         setDisabled('alm-' + t, al[t] <= 0);
         setDisabled('alp-' + t, free <= 0);
-        setTxt('aln-' + t, !A.storeCap(t) ? A.t('al_nostore') : (A.storeFree(t) ? '' : A.t('al_full')));
+        const hasMark = A.World.nodes.some(function (n) { return n.type === t && n.marked && !(n.cap && A.Red.alive()); });
+        setTxt('aln-' + t, !A.storeCap(t) ? A.t('al_nostore') : (!A.storeFree(t) ? A.t('al_full') : (!hasMark ? A.t('al_nomark') : '')));
       });
     },
     ants: function () {
@@ -255,6 +262,8 @@
       setTxt('tg-sound', A.t(st.sound ? 'on' : 'off'));
       setTxt('tg-music', A.t(st.music ? 'on' : 'off'));
       setTxt('tg-full', A.t(st.fullscreen ? 'on' : 'off'));
+      setTxt('tg-zoom', A.t(st.zoomOn !== false ? 'on' : 'off'));
+      const tz = $('tg-zoom'); if (tz) tz.classList.toggle('active', st.zoomOn !== false);
       const t = A.state.savedAt ? new Date(A.state.savedAt).toLocaleTimeString() : '—';
       setTxt('save-last', A.t('save_last', t));
       $('tg-full').classList.toggle('active', !!st.fullscreen);
@@ -279,6 +288,14 @@
       A.Audio.click();
     },
     bsub: function (k) { UI.subs = UI.subs || { plants: 'leaves', creatures: 'arachnids' }; UI.subs[UI.bestTab || 'plants'] = k; UI.bestSel = null; UI.openSheet('bestiary', true); },
+    openbest: function () { UI.openSheet('bestiary'); },
+    qroom: function (r) { UI.qRoom = r; UI.openSheet('quests', true); },
+    zoomtoggle: function () {
+      const st = A.state.settings;
+      st.zoomOn = st.zoomOn === false;
+      if (!st.zoomOn) A.setZoom(1);
+      UI.syncZoom(); A.Audio.click(); A.Save.mark();
+    },
     logsel: function (i) { UI.logSel = parseInt(i, 10) || 0; UI.openSheet('changelog', true); },
     openlog: function () { UI.openSheet('changelog'); },
     bopen: function (id) { UI.bestSel = id; UI.openSheet('bestiary', true); },
@@ -327,8 +344,7 @@
   UI.applyLang = function () {
     document.documentElement.lang = A.lang;
     $('tagline').textContent = A.t('tagline');
-    $('btn-play').textContent = A.t(A.Save.has() ? 'continue' : 'play');
-    $('btn-new').textContent = A.t(UI.newArmed ? 'reset_confirm' : 'newgame');
+    $('btn-play').textContent = A.t('play');                // игра сама загружает данные игрока
     $('ver').textContent = A.t('version', A.VERSION);
     const names = { colony: 'colony', army: 'army', alloc: 'alloc', ants: 'ants', bestiary: 'bestiary', quests: 'quests', settings: 'settings', changelog: 'changelog' };
     document.querySelectorAll('[data-open]').forEach(function (b) { b.setAttribute('aria-label', A.t(names[b.dataset.open])); });
@@ -373,13 +389,10 @@
     setText('r-ants', String(A.antCount()));
     UI.syncLogDot();
     setText('r-clock', A.inside ? '⛏️' : A.Weather.icon());
-    // существо на карте или время до следующего
-    const cr = A.Ent.spiders[0];
-    if (cr) { setText('cr-ic', { arachnid: '🕷️', centipede: '🐛', worm: '🪱' }[C.CREATURES[cr.type].group] || '🕷️'); setText('cr-txt', A.t('cr_on_map')); }
-    else {
-      const left = Math.max(0, (s.creatureEnd - Date.now()) / 1000), h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), x = Math.floor(left % 60);
-      setText('cr-ic', '⏳'); setText('cr-txt', h + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'));
-    }
+    // красные муравьи: жива ли колония или через сколько возродится
+    setText('red-txt', A.Red.alive() ? A.t('red_alive') : A.fmtClock(A.Red.respawnIn()));
+    setText('rally-badge', s.rally ? String(A.rallyGroup.length) : '');
+    UI.syncZoom();
   };
 
   // ---------- полная карта ----------
@@ -397,7 +410,7 @@
     $('bm-legend').innerHTML =
       '<span><i style="background:#fff"></i>' + A.t('lg_player') + '</span><span><i style="background:#7a5230"></i>' + A.t('lg_nest') + '</span>' +
       '<span><i style="background:#8be36a"></i>🍃</span><span><i style="background:#e0a45e"></i>🌰</span><span><i style="background:#ff6b57"></i>🍄</span>' +
-      '<span><i style="background:#101010"></i>' + A.t('lg_ants') + '</span><span><i style="background:#ff8a5c"></i>' + A.t('lg_soldiers') + '</span>' +
+      '<span><i style="background:#101010"></i>' + A.t('lg_ants') + '</span><span><i style="background:#000;width:13px;height:13px;vertical-align:-2px"></i>' + A.t('lg_soldiers') + '</span>' +
       '<span><i style="background:#c9c9d4"></i>' + A.t('lg_spider') + '</span>';
     $('bigmap').classList.remove('hidden');
     UI.mapOpen = true;
@@ -419,6 +432,28 @@
     const b = document.querySelector('[data-open=settings]');
     if (b) b.classList.toggle('dot', v);
     const n = $('log-new'); if (n) n.style.display = v ? '' : 'none';
+  };
+
+  // Масштаб можно выключить в настройках
+  let zoomShown = null;
+  UI.syncZoom = function () {
+    const on = A.state.settings.zoomOn !== false;
+    if (zoomShown === on) return;
+    zoomShown = on;
+    $('zoom').style.display = on ? '' : 'none';
+  };
+
+  // Кнопка «Пометить источник» видна, пока касаешься ресурса; «Взять» — в камере хранения
+  let markVis = null, markSet = null;
+  UI.setMarkVisible = function (node) {
+    const v = !!node, set = !!(node && node.marked);
+    if (markVis !== v) { markVis = v; $('btn-mark').classList.toggle('off', !v); }
+    if (markSet !== set) { markSet = set; $('btn-mark').classList.toggle('set', set); }
+  };
+  let takeVis = null;
+  UI.setTakeVisible = function (v) {
+    if (takeVis === v) return;
+    takeVis = v; $('btn-take').classList.toggle('off', !v);
   };
 
   // Кнопка «Комнаты» видна, пока игрок стоит рядом с королевой: здесь строят и улучшают комнаты
@@ -478,6 +513,8 @@
       b.addEventListener('click', function () { UI.openSheet(b.dataset.open); });
     });
     $('btn-queen').addEventListener('click', function () { UI.openSheet('colony'); });
+    $('btn-mark').addEventListener('click', function () { const n = A.Ent.player.touch; if (n) A.toggleMark(n); });
+    $('btn-take').addEventListener('click', function () { if (A.takeType) A.takeFromStore(A.takeType); });
     // число рабочих на ресурсе можно вписать вручную
     $('sheet-body').addEventListener('change', function (e) {
       const t = e.target;
@@ -492,7 +529,7 @@
     $('sheet-body').addEventListener('focusin', function (e) { if (e.target.classList && e.target.classList.contains('numin')) e.target.select(); });
 
     // масштаб: кнопки +/−, щипок двумя пальцами, колесо мыши
-    function zoomBy(k) { A.setZoom((A.state.settings.zoom || 1) * k); }
+    function zoomBy(k) { if (A.state.settings.zoomOn === false) return; A.setZoom((A.state.settings.zoom || 1) * k); }
     $('zoom-in').addEventListener('click', function () { zoomBy(1.2); A.Audio.click(); });
     $('zoom-out').addEventListener('click', function () { zoomBy(1 / 1.2); A.Audio.click(); });
     const cv = $('game'), pts = new Map();
@@ -502,7 +539,7 @@
     cv.addEventListener('pointermove', function (e) {
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 2 && A.started) A.setZoom(z0 * pdist() / d0);
+      if (pts.size === 2 && A.started && A.state.settings.zoomOn !== false) A.setZoom(z0 * pdist() / d0);
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { cv.addEventListener(n, function (e) { pts.delete(e.pointerId); }); });
     cv.addEventListener('wheel', function (e) { if (!A.started) return; e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
@@ -514,8 +551,8 @@
 
     document.addEventListener('keydown', function (e) {
       if (e.code === 'Escape') { if (UI.mapOpen) UI.closeMap(); else if (UI.current) UI.closeSheet(); }
-      if ((e.key === '+' || e.key === '=') && A.started) A.setZoom((A.state.settings.zoom || 1) * 1.15);
-      if ((e.key === '-' || e.key === '_') && A.started) A.setZoom((A.state.settings.zoom || 1) / 1.15);
+      if ((e.key === '+' || e.key === '=') && A.started && A.state.settings.zoomOn !== false) A.setZoom((A.state.settings.zoom || 1) * 1.15);
+      if ((e.key === '-' || e.key === '_') && A.started && A.state.settings.zoomOn !== false) A.setZoom((A.state.settings.zoom || 1) / 1.15);
       if (e.code === 'KeyM' && A.started) { if (UI.mapOpen) UI.closeMap(); else UI.openMap(); }
     });
     body.addEventListener('click', function (e) {

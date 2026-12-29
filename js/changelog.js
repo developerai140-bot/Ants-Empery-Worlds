@@ -4,6 +4,27 @@
   // Журнал обновлений: показывается в Настройках. Новые версии добавляем сверху.
   A.CHANGELOG = {
     ru: [
+      { v: 'Alpha 0.7', date: '24.12.2026', items: [
+        'Исправлена ошибка: после прокачки королевы на максимум меню комнат открывалось только один раз',
+        'Рабочие ходят только к источникам, которые вы пометили флажком (подойдите к ресурсу, нажмите кнопку флажка)',
+        'Бои с красными муравьями на шансах: рабочий против рабочего 50/50, красный солдат против рабочего 0/100, солдат против солдата 50/50 (+1% за уровень), несколько нападающих снижают шанс на 2% за каждого',
+        'Красное гнездо живое: рабочие носят добычу с захваченных источников, королева пополняет колонию',
+        'Двойное нажатие на флаг пополняет отряд: на место погибших приходят другие солдаты',
+        'С склада можно взять еду и отнести королеве',
+        'Ясли ускоряют личинку, только когда она в самой комнате',
+        'Добыча дольше: 5 секунд у игрока и 10 секунд у рабочих',
+        'После смерти остаётся труп примерно на 5 секунд',
+        'Скорость: ночью +5%, дождь −5%, туман +5% (не складываются: дождь сильнее ночи, ночь сильнее тумана)',
+        'Во время дождя может появиться туман; молнии бьют в случайное время, вспышка держится от 30 мс до 5 секунд, звук грома стал реалистичнее',
+        'Задания на каждый уровень каждой комнаты, награды меньше и разнообразнее',
+        'Масштаб можно отключить в настройках; кнопки масштаба и настройки рядом с картой',
+        'Армия и задания справа под картой; бестиарий внутри «Армии»; таймер существ в «Армии»; рядом с настройками таймер красных муравьёв',
+        'Солдаты на картах — крупные чёрные точки',
+        'Подписи над комнатами короче: название и уровень',
+        'У существ характеристики в новом виде',
+        'Новые реалистичные модели ресурсов и существ, новые текстуры земли, воды, песка и камней',
+        'Сохранение: убран код сохранения, игра сама загружает данные, добавлена кнопка «Сохранить»'
+      ] },
       { v: 'Alpha 0.6', date: '23.12.2026', items: [
         'Погода: ясно, облачно, дождь, гроза и туман',
         'Улучшены текстуры и модели ресурсов; у грибов осталась только шляпка и ножка',
@@ -65,6 +86,27 @@
       { v: 'Alpha 0.1', date: '', items: ['Первая версия: мир, муравейник, рабочие, солдаты, пауки, задания'] }
     ],
     en: [
+      { v: 'Alpha 0.7', date: '24.12.2026', items: [
+        'Fixed: after maxing the queen the rooms menu opened only once',
+        'Workers only go to sources you marked with a flag (walk up to a resource and press the flag button)',
+        'Fights with red ants use chances: worker vs worker 50/50, red soldier vs worker 0/100, soldier vs soldier 50/50 (+1% per level), each extra attacker lowers the chance by 2%',
+        'The red nest is alive: workers carry loot from the captured sources, the queen refills the colony',
+        'Double-tap the flag to refill the squad: other soldiers replace the dead ones',
+        'You can take food from a storage chamber and bring it to the queen',
+        'The Crèche speeds up a larva only while it is inside the room',
+        'Longer gathering: 5 seconds for the player, 10 for workers',
+        'A corpse stays for about 5 seconds after death',
+        'Speed: night +5%, rain −5%, fog +5% (they do not stack: rain beats night, night beats fog)',
+        'Fog can appear during rain; lightning strikes at random times, the flash lasts from 30 ms to 5 s, thunder sounds more realistic',
+        'Quests for every level of every room, smaller and more varied rewards',
+        'Zoom can be turned off in settings; zoom buttons and settings are next to the map',
+        'Army and quests on the right under the map; the bestiary is inside the Army; creature timer in the Army; red ant timer next to settings',
+        'Soldiers on the maps are bigger black dots',
+        'Labels above rooms are shorter: name and level',
+        'Creatures have stats in the new format',
+        'New realistic models of resources and creatures, new textures for ground, water, sand and rocks',
+        'Saving: the save code is gone, the game loads your data by itself, a Save button was added'
+      ] },
       { v: 'Alpha 0.6', date: '23.12.2026', items: [
         'Weather: clear, cloudy, rain, thunderstorm and fog',
         'Better textures and models of resources; mushrooms keep only a cap and a stem',

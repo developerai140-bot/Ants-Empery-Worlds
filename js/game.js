@@ -7,7 +7,22 @@
   A.started = false; // игра запущена (после экрана заставки)
   A.running = false;
 
-  A.speedMul = function () { return A.night > 0.5 ? 1.05 : 1; }; // ночью муравьи на 5% быстрее
+  // Бонусы и штрафы к скорости не складываются: действует самый сильный из активных.
+  // Приоритет: дождь (−5%) > ночь (+5%) > туман (+5%) > утро (без бонуса)
+  A.speedMul = function () {
+    const W = A.Weather;
+    if (W && (W.cur === 'rain' || W.cur === 'storm') && W.kc > 0.5) return 0.95;
+    if (A.night > 0.5) return 1.05;
+    if (W && W.fogLevel() > 0.5) return 1.05;
+    return 1;
+  };
+  A.speedBuff = function () {
+    const W = A.Weather;
+    if (W && (W.cur === 'rain' || W.cur === 'storm') && W.kc > 0.5) return 'rain';
+    if (A.night > 0.5) return 'night';
+    if (W && W.fogLevel() > 0.5) return 'fog';
+    return 'day';
+  };
 
   A.updateDayNight = function () {
     const t = (A.state.time % C.DAY_LEN) / C.DAY_LEN;
@@ -88,6 +103,11 @@
     });
   };
 
+  A.fmtClock = function (sec) {                // ч:мм:сс
+    sec = Math.max(0, Math.floor(sec));
+    return Math.floor(sec / 3600) + ':' + String(Math.floor(sec % 3600 / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+  };
+
   A.fmtTime = function (sec) {
     sec = Math.max(0, Math.ceil(sec));
     const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60, out = [];
@@ -143,7 +163,7 @@
   };
 
   // Скорость вылупления: в яслях быстрее, чем на полу у королевы
-  A.larvaRate = function (l) { return l.loc === 'nursery' ? A.nurserySpeed() : 1; };
+  A.larvaRate = function (l) { return (l.loc === 'nursery' && A.Inside.inNursery(l)) ? A.nurserySpeed() : 1; };   // бонус только внутри комнаты ясель
 
   // Личинка вылупилась: муравей появляется в комнате королевы
   A.hatch = function (l, silent) {
@@ -206,12 +226,12 @@
       let n = Math.floor(w * sec * C.AFK.rate);
       n = Math.min(n, Math.max(0, A.storeCap(t) - s.res[t]));
       let left = 0;
-      for (const nd of W.nodes) if (nd.type === t && !(nd.cap && A.Red.alive())) left += nd.amount;
+      for (const nd of W.nodes) if (nd.type === t && nd.marked && !(nd.cap && A.Red.alive())) left += nd.amount;
       n = Math.min(n, left);
       if (n <= 0) return;
       let need = n;
       for (const nd of W.nodes.slice()) {
-        if (nd.type !== t || need <= 0 || (nd.cap && A.Red.alive())) continue;
+        if (nd.type !== t || !nd.marked || need <= 0 || (nd.cap && A.Red.alive())) continue;
         const take = Math.min(nd.amount, need);
         nd.amount -= take; need -= take;
         if (nd.amount <= 0) W.removeNode(nd);
@@ -228,20 +248,62 @@
   A.claimQuest = function (id) {
     const q = C.QUESTS.find(function (x) { return x.id === id; });
     if (!q || A.state.claimed[id] || A.questProgress(q) < q.level) return false;
-    for (const k in q.reward) if (!A.storeCap(k)) { A.UI.toast(A.t('toast_nostore', A.t('res_' + k))); return false; }
+    let any = false;
+    for (const k in q.reward) if (A.storeCap(k)) any = true;
+    if (!any) { A.UI.toast(A.t('toast_nostore', A.t('res_' + Object.keys(q.reward)[0]))); return false; }
     A.state.claimed[id] = true;
-    for (const k in q.reward) A.addRes(k, q.reward[k]);
+    for (const k in q.reward) A.addRes(k, q.reward[k]);          // то, для чего нет камеры, просто пропускается
     A.Audio.win();
     A.Save.mark();
     A.UI.toast(A.t('toast_claim'));
     return true;
   };
 
+  // ---- созыв солдат: группа до 10 человек; повторное нажатие подтягивает новых на место погибших ----
+  A.rallyGroup = [];
+  A.refillRally = function () {
+    const E = A.Ent, P = E.player;
+    A.rallyGroup = A.rallyGroup.filter(function (a) { return E.ants.indexOf(a) >= 0 && a.loc !== 'in'; });
+    const free = E.ants.filter(function (a) { return a.kind === 'soldier' && a.loc !== 'in' && A.rallyGroup.indexOf(a) < 0; });
+    free.sort(function (a, b) { return Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y); });
+    while (A.rallyGroup.length < C.SOLDIER.rally && free.length) A.rallyGroup.push(free.shift());
+    return A.rallyGroup.length;
+  };
+
+  let lastRallyTap = 0;
   A.toggleRally = function () {
+    const now = Date.now(), dbl = now - lastRallyTap < 450;
+    lastRallyTap = now;
+    if (dbl) {                                          // двойное нажатие: погибших заменяют другие солдаты
+      A.state.rally = true;
+      const n = A.refillRally();
+      A.UI.syncRally(); A.Save.mark(); A.Audio.click();
+      A.UI.toast(A.t('rally_refill', n, C.SOLDIER.rally));
+      return;
+    }
     A.state.rally = !A.state.rally;
+    if (A.state.rally) A.refillRally(); else A.rallyGroup = [];
     A.UI.syncRally();
     A.Save.mark();
     A.Audio.click();
     A.UI.toast(A.t(A.state.rally ? 'rally_on' : 'rally_off'));
+  };
+
+  // ---- пометка источников: рабочие ходят только к помеченным ----
+  A.toggleMark = function (n) {
+    n.marked = !n.marked;
+    A.Save.mark(); A.Audio.click();
+    A.fx(n.x, n.y - n.hr - 22, n.marked ? '🚩' : '✖', '#fff');
+  };
+
+  // ---- склад: взять еду и отнести королеве ----
+  A.takeFromStore = function (type) {
+    const P = A.Ent.player;
+    if (P.carry || A.state.res[type] <= 0) return false;
+    A.state.res[type]--;
+    P.carry = type; P.carrySub = type === 'leaf' ? 'pine' : null;
+    if (A.inside) A.Ent.inner.hold = type;
+    A.Audio.pickup(); A.Save.mark();
+    return true;
   };
 })(window.AWE);

@@ -173,6 +173,7 @@
         if (!n || !C.LIMITS[n.type] || !(n.amount > 0)) continue;
         const sub = n.sub || (n.type === 'mushroom' ? 'amanita' : null);     // грибы из сохранения 0.4 без вида — мухоморы
         const nn = W.addNode(n.type, sub, n.x, n.y, n.amount, n.max, !!n.cap);
+        nn.marked = !!n.mk;
         nn.id = W.nodeId - 1;
       }
     }
@@ -221,7 +222,7 @@
   W.addNode = function (type, sub, x, y, amount, max, cap) {
     const n = {
       id: W.nodeId++, type: type, sub: sub || null, x: x, y: y, amount: amount, max: max || amount, cap: !!cap,
-      removed: false, bob: Math.random() * 6
+      removed: false, marked: false, bob: Math.random() * 6
     };
     n.hr = C.HIT_R[n.sub || type];
     W.nodes.push(n);

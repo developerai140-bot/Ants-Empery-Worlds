@@ -3,7 +3,7 @@ window.AWE = window.AWE || {};
   'use strict';
   var C_CAP;
 
-  A.VERSION = 'Alpha 0.6';
+  A.VERSION = 'Alpha 0.7';
 
   A.C = {
     // Мир — остров неправильной формы посреди воды: радиус зависит от угла (см. shapeR)
@@ -50,8 +50,8 @@ window.AWE = window.AWE || {};
     HIT_R: { pine: 54, birch: 51, maple: 57, nut: 51, amanita: 57, leccinum: 57, boletus: 60 },
 
     // Скорости: игрок 121,5 (на 10% меньше, чем в 0.5); рабочий на 10% медленнее игрока; солдат на 5% медленнее
-    PLAYER:  { speed: 121.5, hp: 60, gatherTime: 1.4, radius: 7 },
-    WORKER:  { speed: 109.35, hp: 12, gather: 2.5 },
+    PLAYER:  { speed: 121.5, hp: 60, gatherTime: 5, radius: 7 },        // игрок добывает 5 секунд
+    WORKER:  { speed: 109.35, hp: 12, gather: 10 },                     // рабочий — 10 секунд
     SOLDIER: { speed: 115.4, hpBase: 30, hpPerLv: 8, dmgBase: 6, dmgPerLv: 2, cd: 0.7, sight: 260, cap: 50, rally: 10 },   // всего солдат до 50, созвать можно 10
     // Существа: на карте одно, новое появляется через 12 часов после того, как предыдущее убито
     CREATURE: { interval: 12 * 3600, alert: 3, cool: 1.5, fast: 1.1, leash: 700 },
@@ -95,24 +95,9 @@ window.AWE = window.AWE || {};
       soldier: { cost: { nut: 20, mushroom: 10 },  time: 150 }
     },
     // Пока игра закрыта, распределённые рабочие продолжают добывать: предметов в секунду на одного рабочего
-    AFK: { rate: 1 / 30, maxSec: 12 * 3600 },
+    AFK: { rate: 1 / 40, maxSec: 12 * 3600 },
 
-    // Задания: построить или улучшить комнаты (награда выдаётся грибами)
-    QUESTS: [
-      { id: 'r1',  room: 'mushroom', level: 1, reward: { mushroom: 5 } },
-      { id: 'r2',  room: 'leaf',     level: 1, reward: { mushroom: 10 } },
-      { id: 'r3',  room: 'nut',      level: 1, reward: { mushroom: 15 } },
-      { id: 'r4',  room: 'nursery',  level: 1, reward: { mushroom: 20 } },
-      { id: 'r5',  room: 'queen',    level: 2, reward: { mushroom: 25 } },
-      { id: 'r6',  room: 'mushroom', level: 3, reward: { mushroom: 50 } },
-      { id: 'r7',  room: 'leaf',     level: 3, reward: { mushroom: 50 } },
-      { id: 'r8',  room: 'queen',    level: 3, reward: { mushroom: 100 } },
-      { id: 'r9',  room: 'nursery',  level: 3, reward: { mushroom: 100 } },
-      { id: 'r10', room: 'nut',      level: 4, reward: { mushroom: 150 } },
-      { id: 'r11', room: 'queen',    level: 4, reward: { mushroom: 200 } },
-      { id: 'r12', room: 'mushroom', level: 5, reward: { mushroom: 300 } },
-      { id: 'r13', room: 'queen',    level: 5, reward: { mushroom: 500 } }
-    ]
+    QUESTS: []   // заполняется ниже: по заданию на каждый уровень каждой комнаты
   };
 
   // Нормированный радиус края карты в зависимости от угла (периодическая гладкая функция)
@@ -120,6 +105,23 @@ window.AWE = window.AWE || {};
     return 1 + 0.12 * Math.sin(2 * t + 0.7) + 0.09 * Math.sin(3 * t + 2.1) +
                0.06 * Math.sin(5 * t + 0.4) + 0.035 * Math.sin(7 * t + 1.3);
   };
+
+  // ----- задания: на каждый уровень каждой комнаты; награды небольшие и разные -----
+  (function () {
+    const base = [5, 8, 12, 20, 30, 50, 80, 120, 180, 250];
+    const kinds = { mushroom: ['mushroom'], leaf: ['mushroom', 'leaf'], nut: ['mushroom', 'leaf', 'nut'], nursery: ['nut', 'mushroom'], queen: ['nut', 'mushroom'] };
+    const first = { queen: 2 };
+    ['mushroom', 'leaf', 'nut', 'nursery', 'queen'].forEach(function (room) {
+      const max = room === 'queen' ? 5 : 10;
+      for (let lv = first[room] || 1; lv <= max; lv++) {
+        const n = base[lv - 1], k = kinds[room], rw = {};
+        // порядок и доли меняются от уровня к уровню, чтобы награды не повторялись
+        const order = k.slice(); if (lv % 2 === 0) order.reverse();
+        order.forEach(function (r, i) { rw[r] = Math.max(2, Math.round(n * (i === 0 ? 1 : (i === 1 ? 0.6 : 0.4)))); });
+        A.C.QUESTS.push({ id: room + lv, room: room, level: lv, reward: rw });
+      }
+    });
+  })();
 
   A.ICON = { leaf: '🍃', nut: '🌰', mushroom: '🍄' };
   C_CAP = A.C.CAP;

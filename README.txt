@@ -1,4 +1,4 @@
-ANTS WORLD EMPERY  (Alpha 0.6)
+ANTS WORLD EMPERY  (Alpha 0.7)
 2D top-down ant colony game for phones. Runs in any modern browser.
 
 HOW TO RUN
@@ -10,34 +10,32 @@ HOW TO RUN
 
 CONTROLS
 - Joystick (bottom-left): move. On a computer: WASD / arrows.
-- Gather button (bottom-right): appears ONLY while you touch a resource. HOLD it until the bar fills (Space or E).
-- Trash button (or Q): drop what you carry. Flag (R): call up to 10 soldiers.
-- Crown button: appears next to the queen inside the anthill; opens the Rooms menu.
-- Zoom: +/- buttons, two-finger pinch or the mouse wheel (+/- keys).
-- Minimap (top-right) shows the area around you, tap it for the full map (M). Settings are the gear next to it.
-- Menu (top-left): Army, Worker assignment, Bestiary, Quests. Tap the ant icon at the top to see all your ants.
+- Gather button (bottom-right): appears ONLY while you touch a resource. HOLD it for 5 seconds (Space or E).
+- Flag button next to it: mark the source you touch. Workers only go to marked sources.
+- Trash button (or Q): drop what you carry. Rally flag (R): call up to 10 soldiers; double-tap to refill the squad.
+- Crown button: next to the queen inside the anthill; opens the Rooms menu. Green arrow button: take food from a storage chamber.
+- Under the minimap: Army (with the Bestiary) and Quests. Next to the minimap: Settings, red-ant timer, zoom +/-.
+- Left menu: Worker assignment (type the number or use +/-). Tap the ant icon at the top to see all your ants.
 
 GAMEPLAY
-- Rooms are built and upgraded next to the QUEEN (walk into the anthill through the dark hole in the nest). Build time is real time.
-  Start: build the Mushroom chamber (free, 1 second).
-- Workers: bring ANY food to the queen and she lays a worker larva. Soldiers (up to 50, unlocked at Queen chamber level 2)
-  are ordered in the Army menu. Larvae can be carried to the Crèche to hatch faster.
-- Newborn workers run around the queen room until you assign them. Unassigned after being assigned: they run around the nest.
-- Worker assignment: use +/- or type the number. Assigned workers also gather while the game is closed.
-- Creatures: one at a time, a new one 12 hours AFTER the last is killed. A hunter notices you ("!"), chases after 3 seconds,
-  kills with one bite and rests 1.5 s after a kill. Leave its view and it calms down. The anthill and nest area are safe.
-- Red ants hold a leaf and a nut near their nest. Kill their queen (soldiers + rally flag) to free the sources; the colony
-  comes back after 24 hours.
-- Weather: clear, cloudy, rain, thunderstorm, fog.
-- Quests: build or upgrade rooms. Rewards are mushrooms.
-- Only ants were reset in 0.5; in 0.6 old quests were removed and the map resources were regenerated.
+- Rooms are built and upgraded next to the QUEEN (walk into the anthill through the dark hole in the nest).
+- Workers: bring ANY food to the queen. Food can be taken from a storage chamber inside the anthill.
+- Workers gather only from sources YOU marked (flag). Gathering takes 5 s for the player and 10 s for workers.
+- Larvae hatch faster only while they lie inside the Crèche room.
+- Red ants fight with chances, not health: worker vs worker 50/50; red soldier vs worker 0/100; soldier vs soldier 50/50
+  (+1% per soldier level); every extra attacker lowers the chance by 2%. Their nest is alive: workers carry loot from the
+  captured sources and the queen refills the colony. Killing the queen kills the colony for 24 hours.
+- Ant bodies stay for about 5 seconds after death.
+- Speed buffs do not stack: rain -5% > night +5% > fog +5% > day 0. Fog can appear during rain.
+- Lightning strikes at random times, the flash lasts 30 ms - 5 s.
+- Quests: one for every level of every room.
+- Progress saves automatically and loads when you enter the game; Settings has a Save button just in case.
 
-WHAT'S NEW IN ALPHA 0.6
-- Weather, new resource textures, new speeds (player 121.5, worker -10%, soldier -5%).
-- Rooms menu replaced by the queen. Workers made by feeding the queen. Soldier cap 50, rally 10.
-- New creatures (dwarf spider, soil centipede, enchytraeid worm), creature groups in the Bestiary, new alert/chase behaviour.
-- Red ant colony. Room quests. Zoom. Update log with version buttons. New title screen and loading screen.
-- Settings moved next to the map, new button and menu style, better animations and shorter antennae.
+WHAT'S NEW IN ALPHA 0.7
+- Fixed: Rooms menu could be opened only once after maxing the queen.
+- Marks for sources, chance-based fights, living red nest, rally refill, taking food from storage, corpses,
+  weather speed buffs, realistic lightning, new realistic models and textures, quests per room level,
+  layout changes (zoom can be turned off), shorter room labels, new creature stat format.
 
 FILES
 index.html        page
